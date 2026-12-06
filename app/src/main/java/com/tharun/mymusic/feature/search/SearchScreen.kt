@@ -163,7 +163,11 @@ fun SearchScreen(
                     }
 
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
-                        items(recentSearches) { recentQuery ->
+                        items(
+                            items = recentSearches,
+                            key = { "recent_query_$it" },
+                            contentType = { "recent_query" }
+                        ) { recentQuery ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -222,10 +226,12 @@ fun SearchScreen(
             }
             is UiState.Success -> {
                 val allSongs = s.data.songs
-                val filteredSongs = when (filter) {
-                    SearchFilter.ALL -> allSongs
-                    SearchFilter.PLAYABLE_ONLY -> allSongs.filter { it.isPlayable }
-                    SearchFilter.YOUTUBE_DISCOVERY -> allSongs.filter { it.provider == AudioSourceProvider.YOUTUBE_METADATA }
+                val filteredSongs = remember(allSongs, filter) {
+                    when (filter) {
+                        SearchFilter.ALL -> allSongs
+                        SearchFilter.PLAYABLE_ONLY -> allSongs.filter { it.isPlayable }
+                        SearchFilter.YOUTUBE_DISCOVERY -> allSongs.filter { it.provider == AudioSourceProvider.YOUTUBE_METADATA }
+                    }
                 }
 
                 if (filteredSongs.isEmpty()) {
@@ -238,12 +244,16 @@ fun SearchScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 120.dp)
                     ) {
-                        items(filteredSongs) { song ->
+                        items(
+                            items = filteredSongs,
+                            key = { it.id },
+                            contentType = { "song_row" }
+                        ) { song ->
                             SongItemRow(
                                 song = song,
                                 isPlaying = false,
                                 onSongClick = {
-                                    viewModel.playSong(song, filteredSongs)
+                                    viewModel.playSong(song)
                                 },
                                 onFavoriteToggle = { viewModel.toggleFavorite(song) }
                             )

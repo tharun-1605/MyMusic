@@ -1,14 +1,12 @@
 package com.tharun.mymusic.navigation
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -22,8 +20,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -36,8 +34,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.tharun.mymusic.core.theme.AccentPrimary
 import com.tharun.mymusic.core.ui.MiniPlayer
+import com.tharun.mymusic.core.ui.MiniPlayerProgressBar
 import com.tharun.mymusic.data.repository.PlaylistRepositoryImpl
 import com.tharun.mymusic.data.repository.SongRepositoryImpl
+import com.tharun.mymusic.domain.model.Song
 import com.tharun.mymusic.feature.equalizer.EqualizerScreen
 import com.tharun.mymusic.feature.equalizer.EqualizerViewModel
 import com.tharun.mymusic.feature.home.HomeScreen
@@ -56,6 +56,18 @@ import com.tharun.mymusic.feature.search.SearchViewModel
 import com.tharun.mymusic.feature.settings.SettingsScreen
 import com.tharun.mymusic.feature.settings.SettingsViewModel
 import com.tharun.mymusic.feature.splash.SplashScreen
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+private data class MiniPlayerHeaderState(
+    val song: Song? = null,
+    val isPlaying: Boolean = false
+)
+
+private data class MiniPlayerProgressState(
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L
+)
 
 @Composable
 fun MainAppScaffold(
@@ -66,34 +78,31 @@ fun MainAppScaffold(
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-    val playbackState by playerViewModel.playbackState.collectAsState()
 
-    val isTopLevelDestination = Screen.bottomNavItems.any { it.route == currentRoute }
-    val showMiniPlayer = playbackState.currentSong != null && currentRoute != Screen.NowPlaying.route && currentRoute != Screen.Splash.route
+    val hasActiveSong by remember(playerViewModel) {
+        playerViewModel.playbackState
+            .map { it.currentSong != null }
+            .distinctUntilChanged()
+    }.collectAsState(initial = false)
+
+    val isTopLevelDestination = remember(currentRoute) {
+        Screen.bottomNavItems.any { it.route == currentRoute }
+    }
+    val showMiniPlayer = hasActiveSong && currentRoute != Screen.NowPlaying.route && currentRoute != Screen.Splash.route
 
     Scaffold(
         bottomBar = {
             Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
-                AnimatedVisibility(
+                MiniPlayerBar(
                     visible = showMiniPlayer,
-                    enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
-                ) {
-                    MiniPlayer(
-                        song = playbackState.currentSong,
-                        isPlaying = playbackState.isPlaying,
-                        progressMs = playbackState.currentPositionMs,
-                        durationMs = playbackState.durationMs,
-                        onPlayPauseClick = { playerViewModel.togglePlayPause() },
-                        onNextClick = { playerViewModel.next() },
-                        onClick = { navController.navigate(Screen.NowPlaying.route) }
-                    )
-                }
+                    playerViewModel = playerViewModel,
+                    onClick = { navController.navigate(Screen.NowPlaying.route) }
+                )
 
                 if (isTopLevelDestination) {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 8.dp
+                        tonalElevation = 4.dp
                     ) {
                         Screen.bottomNavItems.forEach { screen ->
                             val selected = currentRoute == screen.route
@@ -131,6 +140,10 @@ fun MainAppScaffold(
         NavHost(
             navController = navController,
             startDestination = Screen.Splash.route,
+            enterTransition = { fadeIn(animationSpec = tween(180)) },
+            exitTransition = { fadeOut(animationSpec = tween(180)) },
+            popEnterTransition = { fadeIn(animationSpec = tween(180)) },
+            popExitTransition = { fadeOut(animationSpec = tween(180)) },
             modifier = Modifier.padding(innerPadding)
         ) {
             composable(Screen.Splash.route) {
@@ -234,5 +247,44 @@ fun MainAppScaffold(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun MiniPlayerBar(
+    visible: Boolean,
+    playerViewModel: PlayerViewModel,
+    onClick: () -> Unit
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(tween(180)),
+        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(tween(150))
+    ) {
+        val headerState by remember(playerViewModel) {
+            playerViewModel.playbackState
+                .map { MiniPlayerHeaderState(song = it.currentSong, isPlaying = it.isPlaying) }
+                .distinctUntilChanged()
+        }.collectAsState(initial = MiniPlayerHeaderState())
+
+        MiniPlayer(
+            song = headerState.song,
+            isPlaying = headerState.isPlaying,
+            progressContent = {
+                val progress by remember(playerViewModel) {
+                    playerViewModel.playbackState
+                        .map { MiniPlayerProgressState(it.currentPositionMs, it.durationMs) }
+                        .distinctUntilChanged()
+                }.collectAsState(initial = MiniPlayerProgressState())
+
+                MiniPlayerProgressBar(
+                    progressMs = progress.positionMs,
+                    durationMs = progress.durationMs
+                )
+            },
+            onPlayPauseClick = { playerViewModel.togglePlayPause() },
+            onNextClick = { playerViewModel.next() },
+            onClick = onClick
+        )
     }
 }

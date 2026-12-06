@@ -31,6 +31,9 @@ interface SongDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSongs(songs: List<SongEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSongsIgnore(songs: List<SongEntity>)
+
     @Query("SELECT * FROM songs WHERE title LIKE '%' || :query || '%' OR artist LIKE '%' || :query || '%'")
     suspend fun searchSongs(query: String): List<SongEntity>
 }
@@ -40,14 +43,23 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
     fun getAllPlaylists(): Flow<List<PlaylistEntity>>
 
+    @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
+    suspend fun getAllPlaylistsSync(): List<PlaylistEntity>
+
     @Query("SELECT * FROM playlists WHERE id = :id")
     fun getPlaylistById(id: Long): Flow<PlaylistEntity?>
+
+    @Query("SELECT * FROM playlists WHERE id = :id")
+    suspend fun getPlaylistByIdSync(id: Long): PlaylistEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPlaylist(playlist: PlaylistEntity): Long
 
     @Query("UPDATE playlists SET name = :newName WHERE id = :playlistId")
     suspend fun renamePlaylist(playlistId: Long, newName: String)
+
+    @Query("UPDATE playlists SET name = :name, description = :description, artworkUri = :artworkUri WHERE id = :playlistId")
+    suspend fun updatePlaylistMetadata(playlistId: Long, name: String, description: String?, artworkUri: String?)
 
     @Query("DELETE FROM playlists WHERE id = :playlistId")
     suspend fun deletePlaylist(playlistId: Long)
@@ -72,10 +84,21 @@ interface PlaylistDao {
     @Query("SELECT COUNT(*) FROM playlist_songs WHERE playlistId = :playlistId")
     fun getPlaylistSongCount(playlistId: Long): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM playlist_songs WHERE playlistId = :playlistId")
+    suspend fun getPlaylistSongCountSync(playlistId: Long): Int
+
     @Transaction
     suspend fun reorderSongs(playlistId: Long, songIds: List<String>) {
         clearPlaylistSongs(playlistId)
         songIds.forEachIndexed { index, songId ->
+            insertPlaylistSong(PlaylistSongCrossRef(playlistId, songId, index))
+        }
+    }
+
+    @Transaction
+    suspend fun replacePlaylistSongs(playlistId: Long, songIds: List<String>) {
+        clearPlaylistSongs(playlistId)
+        songIds.distinct().forEachIndexed { index, songId ->
             insertPlaylistSong(PlaylistSongCrossRef(playlistId, songId, index))
         }
     }

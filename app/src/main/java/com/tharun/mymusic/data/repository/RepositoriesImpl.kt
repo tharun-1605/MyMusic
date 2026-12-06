@@ -27,6 +27,7 @@ import com.tharun.mymusic.domain.model.Lyrics
 import com.tharun.mymusic.domain.model.Playlist
 import com.tharun.mymusic.domain.model.SearchResult
 import com.tharun.mymusic.domain.model.Song
+import com.tharun.mymusic.domain.model.YouTubeAccount
 import com.tharun.mymusic.domain.repository.FavoriteRepository
 import com.tharun.mymusic.domain.repository.LyricsRepository
 import com.tharun.mymusic.domain.repository.MusicDiscoveryRepository
@@ -35,9 +36,15 @@ import com.tharun.mymusic.domain.repository.RecentlyPlayedRepository
 import com.tharun.mymusic.domain.repository.SearchHistoryRepository
 import com.tharun.mymusic.domain.repository.SongRepository
 import com.tharun.mymusic.domain.repository.UserPreferencesRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -186,6 +193,7 @@ class PlaylistRepositoryImpl @Inject constructor(
         }
 
     suspend fun seedSamplePlaylistsIfEmpty() = withContext(dispatchers.io) {
+        if (playlistDao.getAllPlaylistsSync().isNotEmpty()) return@withContext
         val sampleSongs = SamplePermittedCatalog.sampleSongs
         for (samplePl in SamplePermittedCatalog.samplePlaylists) {
             val id = playlistDao.insertPlaylist(
@@ -311,13 +319,18 @@ class LyricsRepositoryImpl @Inject constructor(
     }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 class MusicDiscoveryRepositoryImpl @Inject constructor(
     private val sampleDiscoveryProvider: SampleDiscoveryProvider,
     private val youTubeDiscoveryProvider: YouTubeDiscoveryProvider,
     private val songRepository: SongRepository,
+    private val songDao: SongDao,
     private val playlistRepository: PlaylistRepository,
+    private val playlistDao: PlaylistDao,
+    private val favoriteDao: FavoriteDao,
     private val recentlyPlayedDao: RecentlyPlayedDao,
+    private val preferencesDataStore: UserPreferencesDataStore,
     private val dispatchers: DispatcherProvider
 ) : MusicDiscoveryRepository {
 
@@ -358,48 +371,107 @@ class MusicDiscoveryRepositoryImpl @Inject constructor(
         }
     }.flowOn(dispatchers.io)
 
-    override fun getTrendingSongs(): Flow<Resource<List<Song>>> = flow {
-        emit(Resource.Loading)
-        try {
-            // Check if user has recently played songs to personalize recommendations based on their listening
-            val recent: List<SongEntity> = try {
-                recentlyPlayedDao.getRecentlyPlayed(5).first()
-            } catch (_: Exception) {
-                emptyList()
-            }
+    override fun getTrendingSongs(): Flow<Resource<List<Song>>> =
+        preferencesDataStore.youtubeAccount
+            .distinctUntilChanged()
+            .flatMapLatest { account ->
+                flow {
+                    emit(Resource.Loading)
+                    try {
+                        val recent: List<SongEntity> = try {
+                            recentlyPlayedDao.getRecentlyPlayed(5).first()
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
 
-            if (recent.isNotEmpty()) {
-                val seed = recent.firstOrNull { it.id.startsWith("yt_") || it.youtubeVideoId != null }
-                val vId = seed?.youtubeVideoId ?: seed?.id?.removePrefix("yt_")
-                if (!vId.isNullOrBlank()) {
-                    val related = youTubeDiscoveryProvider.getRelated(vId)
-                    if (related.isNotEmpty()) {
-                        emit(Resource.Success(related))
-                        return@flow
+                        if (account.isLinked && account.cookie.isNotBlank()) {
+                            val accountTaste = youTubeDiscoveryProvider.getAccountTasteRecommendations()
+                            val seed = recent.firstOrNull { it.id.startsWith("yt_") || it.youtubeVideoId != null }
+                            val vId = seed?.youtubeVideoId ?: seed?.id?.removePrefix("yt_")
+                            val relatedFromSeed = if (!vId.isNullOrBlank()) {
+                                youTubeDiscoveryProvider.getRelated(vId)
+                            } else {
+                                emptyList()
+                            }
+
+                            val personalized = (relatedFromSeed + accountTaste).distinctBy { it.id }
+                            if (personalized.isNotEmpty()) {
+                                try {
+                                    songDao.insertSongsIgnore(personalized.map { SongEntity.fromDomain(it) })
+                                } catch (_: Exception) {}
+                                emit(Resource.Success(personalized))
+                                return@flow
+                            }
+                        }
+
+                        if (recent.isNotEmpty()) {
+                            val seed = recent.firstOrNull { it.id.startsWith("yt_") || it.youtubeVideoId != null }
+                            val vId = seed?.youtubeVideoId ?: seed?.id?.removePrefix("yt_")
+                            if (!vId.isNullOrBlank()) {
+                                val related = youTubeDiscoveryProvider.getRelated(vId)
+                                if (related.isNotEmpty()) {
+                                    emit(Resource.Success(related))
+                                    return@flow
+                                }
+                            }
+                            val artist = recent.first().artist
+                            if (artist.isNotBlank() && artist != "Unknown Artist") {
+                                val artistResults = youTubeDiscoveryProvider.search(artist)
+                                if (artistResults.songs.isNotEmpty()) {
+                                    emit(Resource.Success(artistResults.songs))
+                                    return@flow
+                                }
+                            }
+                        }
+
+                        val ytTrending = youTubeDiscoveryProvider.getTrending()
+                        val sampleTrending = sampleDiscoveryProvider.getTrending()
+                        val combined = if (ytTrending.isNotEmpty()) {
+                            (ytTrending + sampleTrending).distinctBy { it.id }
+                        } else {
+                            sampleTrending
+                        }
+                        emit(Resource.Success(combined))
+                    } catch (e: Exception) {
+                        emit(Resource.Success(sampleDiscoveryProvider.getTrending()))
                     }
                 }
-                val artist = recent.first().artist
-                if (artist.isNotBlank() && artist != "Unknown Artist") {
-                    val artistResults = youTubeDiscoveryProvider.search(artist)
-                    if (artistResults.songs.isNotEmpty()) {
-                        emit(Resource.Success(artistResults.songs))
-                        return@flow
-                    }
-                }
-            }
+            }.flowOn(dispatchers.io)
 
-            val ytTrending = youTubeDiscoveryProvider.getTrending()
-            val sampleTrending = sampleDiscoveryProvider.getTrending()
-            val combined = if (ytTrending.isNotEmpty()) {
-                (ytTrending + sampleTrending).distinctBy { it.id }
-            } else {
-                sampleTrending
-            }
-            emit(Resource.Success(combined))
-        } catch (e: Exception) {
-            emit(Resource.Success(sampleDiscoveryProvider.getTrending()))
+    override suspend fun syncYouTubeAccountData(): Int = withContext(dispatchers.io) {
+        val account = preferencesDataStore.youtubeAccount.first()
+        if (!account.isLinked || account.cookie.isBlank()) return@withContext 0
+
+        val history = youTubeDiscoveryProvider.getAccountRecentHistory()
+        val taste = youTubeDiscoveryProvider.getAccountTasteRecommendations()
+        val allAccountSongs = (history + taste).distinctBy { it.id }
+
+        if (allAccountSongs.isNotEmpty()) {
+            songDao.insertSongsIgnore(allAccountSongs.map { SongEntity.fromDomain(it) })
         }
-    }.flowOn(dispatchers.io)
+
+        // Seed recent YouTube account tracks into recently_played preserving recency order
+        val baseTime = System.currentTimeMillis()
+        history.take(15).forEachIndexed { index, song ->
+            try {
+                recentlyPlayedDao.insertRecentlyPlayed(
+                    RecentlyPlayedEntity(
+                        songId = song.id,
+                        playedAt = baseTime - (index * 1000L)
+                    )
+                )
+            } catch (_: Exception) {}
+        }
+
+        // Sync user's YouTube account playlists and preload top playlists' tracks
+        val syncedPlaylists = try {
+            syncAccountPlaylistsInternal(preloadTracksCount = 6)
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+        allAccountSongs.size + syncedPlaylists.size
+    }
 
     override fun getRelatedSongs(videoId: String): Flow<List<Song>> = flow {
         try {
@@ -410,14 +482,181 @@ class MusicDiscoveryRepositoryImpl @Inject constructor(
         }
     }.flowOn(dispatchers.io)
 
-    override fun getFeaturedPlaylists(): Flow<Resource<List<Playlist>>> = flow {
-        emit(Resource.Loading)
-        try {
-            emit(Resource.Success(SamplePermittedCatalog.samplePlaylists))
-        } catch (e: Exception) {
-            emit(Resource.Error(e.message ?: "Failed to load featured playlists", e))
+    override fun getFeaturedPlaylists(): Flow<Resource<List<Playlist>>> =
+        preferencesDataStore.youtubeAccount
+            .distinctUntilChanged()
+            .flatMapLatest { account ->
+                flow {
+                    emit(Resource.Loading)
+                    try {
+                        if (account.isLinked && account.cookie.isNotBlank()) {
+                            // 1. Emit cached YouTube playlists immediately if available
+                            val cachedPlaylists = loadCachedYouTubePlaylists()
+                            if (cachedPlaylists.isNotEmpty()) {
+                                emit(Resource.Success(cachedPlaylists))
+                            }
+
+                            // 2. Refresh from YouTube account
+                            val synced = syncAccountPlaylistsInternal(preloadTracksCount = 4)
+                            if (synced.isNotEmpty()) {
+                                emit(Resource.Success(synced))
+                                return@flow
+                            } else if (cachedPlaylists.isNotEmpty()) {
+                                return@flow
+                            }
+                        }
+
+                        // Fallback to local seeded playlists when not linked or no YT playlists found
+                        val dbPlaylists = playlistDao.getAllPlaylistsSync()
+                        val fallback = if (dbPlaylists.isNotEmpty()) {
+                            dbPlaylists.take(6).map { entity ->
+                                Playlist(
+                                    id = entity.id,
+                                    name = entity.name,
+                                    description = entity.description,
+                                    artworkUri = entity.artworkUri,
+                                    songCount = playlistDao.getPlaylistSongCountSync(entity.id),
+                                    createdAt = entity.createdAt
+                                )
+                            }
+                        } else {
+                            SamplePermittedCatalog.samplePlaylists
+                        }
+                        emit(Resource.Success(fallback))
+                    } catch (e: Exception) {
+                        val cached = loadCachedYouTubePlaylists()
+                        if (cached.isNotEmpty()) {
+                            emit(Resource.Success(cached))
+                        } else {
+                            emit(Resource.Success(SamplePermittedCatalog.samplePlaylists))
+                        }
+                    }
+                }
+            }.flowOn(dispatchers.io)
+
+    override suspend fun ensurePlaylistSongsLoaded(playlistId: Long): List<Song> = withContext(dispatchers.io) {
+        val existing = playlistDao.getSongsForPlaylist(playlistId).first()
+        if (existing.isNotEmpty()) {
+            val favIds = favoriteDao.getFavoriteSongs().first().map { it.id }.toSet()
+            return@withContext existing.map { it.toDomain(isFavorite = favIds.contains(it.id)) }
         }
-    }.flowOn(dispatchers.io)
+
+        val map = preferencesDataStore.getYouTubePlaylistMap()
+        val browseId = map.entries.firstOrNull { it.value == playlistId }?.key ?: return@withContext emptyList()
+
+        val fetchedSongs = try {
+            youTubeDiscoveryProvider.getPlaylistSongs(browseId)
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (fetchedSongs.isNotEmpty()) {
+            songDao.insertSongsIgnore(fetchedSongs.map { SongEntity.fromDomain(it) })
+            playlistDao.replacePlaylistSongs(playlistId, fetchedSongs.map { it.id })
+        }
+        val favIds = favoriteDao.getFavoriteSongs().first().map { it.id }.toSet()
+        fetchedSongs.map { it.copy(isFavorite = favIds.contains(it.id)) }
+    }
+
+    override suspend fun clearYouTubeSyncedPlaylists() = withContext(dispatchers.io) {
+        val map = preferencesDataStore.getYouTubePlaylistMap()
+        map.values.forEach { playlistId ->
+            try {
+                playlistDao.deletePlaylist(playlistId)
+            } catch (_: Exception) {}
+        }
+        preferencesDataStore.clearYouTubePlaylistMap()
+    }
+
+    private suspend fun loadCachedYouTubePlaylists(): List<Playlist> {
+        val map = preferencesDataStore.getYouTubePlaylistMap()
+        if (map.isEmpty()) return emptyList()
+        return map.values.mapNotNull { id ->
+            playlistDao.getPlaylistByIdSync(id)?.let { entity ->
+                Playlist(
+                    id = entity.id,
+                    name = entity.name,
+                    description = entity.description,
+                    artworkUri = entity.artworkUri,
+                    songCount = playlistDao.getPlaylistSongCountSync(entity.id),
+                    createdAt = entity.createdAt
+                )
+            }
+        }
+    }
+
+    private suspend fun syncAccountPlaylistsInternal(preloadTracksCount: Int = 4): List<Playlist> {
+        val ytPlaylists = youTubeDiscoveryProvider.getAccountPlaylists()
+        if (ytPlaylists.isEmpty()) return emptyList()
+
+        val existingMap = preferencesDataStore.getYouTubePlaylistMap().toMutableMap()
+        val updatedMap = LinkedHashMap<String, Long>()
+        val syncedEntries = mutableListOf<Pair<Long, com.tharun.mymusic.data.remote.youtube.YouTubeMusicInnerTubeClient.YouTubePlaylistInfo>>()
+
+        for (ytPl in ytPlaylists.take(15)) {
+            val mappedId = existingMap[ytPl.browseId]
+            val existingEntity = mappedId?.let { playlistDao.getPlaylistByIdSync(it) }
+            val localId = if (existingEntity != null) {
+                playlistDao.updatePlaylistMetadata(
+                    playlistId = existingEntity.id,
+                    name = ytPl.name,
+                    description = ytPl.description,
+                    artworkUri = ytPl.artworkUri
+                )
+                existingEntity.id
+            } else {
+                playlistDao.insertPlaylist(
+                    PlaylistEntity(
+                        name = ytPl.name,
+                        description = ytPl.description,
+                        artworkUri = ytPl.artworkUri
+                    )
+                )
+            }
+            updatedMap[ytPl.browseId] = localId
+            syncedEntries.add(localId to ytPl)
+        }
+
+        // Remove stale YouTube playlists no longer in the user's account
+        existingMap.forEach { (browseId, oldId) ->
+            if (!updatedMap.containsKey(browseId)) {
+                try {
+                    playlistDao.deletePlaylist(oldId)
+                } catch (_: Exception) {}
+            }
+        }
+        preferencesDataStore.saveYouTubePlaylistMap(updatedMap)
+
+        // Preload songs for top playlists that currently have no cached songs
+        coroutineScope {
+            syncedEntries.take(preloadTracksCount).map { (localId, ytPl) ->
+                async {
+                    try {
+                        val currentCount = playlistDao.getPlaylistSongCountSync(localId)
+                        if (currentCount == 0) {
+                            val tracks = youTubeDiscoveryProvider.getPlaylistSongs(ytPl.browseId)
+                            if (tracks.isNotEmpty()) {
+                                songDao.insertSongsIgnore(tracks.map { SongEntity.fromDomain(it) })
+                                playlistDao.replacePlaylistSongs(localId, tracks.map { it.id })
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
+            }.awaitAll()
+        }
+
+        return syncedEntries.map { (localId, ytPl) ->
+            val cachedCount = playlistDao.getPlaylistSongCountSync(localId)
+            val displayCount = if (ytPl.songCount > 0) ytPl.songCount else cachedCount
+            val displayDesc = ytPl.description ?: if (displayCount > 0) "$displayCount tracks" else "YouTube Music Playlist"
+            Playlist(
+                id = localId,
+                name = ytPl.name,
+                description = displayDesc,
+                artworkUri = ytPl.artworkUri,
+                songCount = displayCount
+            )
+        }
+    }
 }
 
 @Singleton
@@ -441,5 +680,15 @@ class UserPreferencesRepositoryImpl @Inject constructor(
 
     override suspend fun setYoutubeApiKey(key: String) {
         preferencesDataStore.setYoutubeApiKey(key)
+    }
+
+    override val youtubeAccount: Flow<YouTubeAccount> = preferencesDataStore.youtubeAccount
+
+    override suspend fun saveYouTubeAccount(account: YouTubeAccount) {
+        preferencesDataStore.saveYouTubeAccount(account)
+    }
+
+    override suspend fun clearYouTubeAccount() {
+        preferencesDataStore.clearYouTubeAccount()
     }
 }

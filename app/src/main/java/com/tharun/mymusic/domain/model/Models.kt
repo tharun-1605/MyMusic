@@ -108,3 +108,12 @@ data class SearchResult(
     val albums: List<Album> = emptyList(),
     val query: String = ""
 )
+
+data class YouTubeAccount(
+    val isLinked: Boolean = false,
+    val accountName: String = "",
+    val accountHandle: String = "",
+    val avatarUrl: String? = null,
+    val cookie: String = "",
+    val visitorData: String = ""
+)

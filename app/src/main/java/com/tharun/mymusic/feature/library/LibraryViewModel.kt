@@ -12,11 +12,13 @@ import com.tharun.mymusic.domain.repository.PlaylistRepository
 import com.tharun.mymusic.domain.repository.SongRepository
 import com.tharun.mymusic.domain.usecase.ScanDeviceAudioUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -59,12 +61,13 @@ class LibraryViewModel @Inject constructor(
         favoriteRepository.getFavoriteSongs(),
         _scanStatus
     ) { tab, songs, playlists, favorites, scanStatus ->
-        val artists = songs.map { it.artist }.distinct().map { artistName ->
+        val artistCounts = songs.groupingBy { it.artist }.eachCount()
+        val artists = artistCounts.entries.map { (artistName, count) ->
             Artist(
                 id = artistName,
                 name = artistName,
                 imageUrl = null,
-                trackCount = songs.count { s -> s.artist == artistName }
+                trackCount = count
             )
         }
 
@@ -77,11 +80,12 @@ class LibraryViewModel @Inject constructor(
             isScanning = scanStatus.isScanning,
             message = scanStatus.message
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = LibraryUiState()
-    )
+    }.flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = LibraryUiState()
+        )
 
     fun selectTab(tab: LibraryTab) {
         _selectedTab.value = tab

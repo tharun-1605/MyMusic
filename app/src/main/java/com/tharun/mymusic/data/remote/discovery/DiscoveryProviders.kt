@@ -14,7 +14,10 @@ import com.tharun.mymusic.domain.model.Artist
 import com.tharun.mymusic.domain.model.AudioSourceProvider
 import com.tharun.mymusic.domain.model.SearchResult
 import com.tharun.mymusic.domain.model.Song
+import com.tharun.mymusic.domain.model.YouTubeAccount
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -193,6 +196,38 @@ class YouTubeDiscoveryProvider @Inject constructor(
 
     override suspend fun getRelated(videoId: String): List<Song> {
         return innerTubeClient.getRelatedSongs(videoId)
+    }
+
+    suspend fun fetchAccountInfo(cookie: String, visitorData: String = ""): YouTubeAccount? {
+        return innerTubeClient.fetchAccountInfo(cookie, visitorData)
+    }
+
+    suspend fun getAccountRecentHistory(): List<Song> {
+        return innerTubeClient.getAccountHistory()
+    }
+
+    suspend fun getAccountLikedSongs(): List<Song> {
+        return innerTubeClient.getAccountLikedSongs()
+    }
+
+    suspend fun getAccountPlaylists(): List<com.tharun.mymusic.data.remote.youtube.YouTubeMusicInnerTubeClient.YouTubePlaylistInfo> {
+        return innerTubeClient.getAccountPlaylists()
+    }
+
+    suspend fun getPlaylistSongs(browseId: String): List<Song> {
+        return innerTubeClient.getPlaylistSongs(browseId)
+    }
+
+    suspend fun getAccountTasteRecommendations(): List<Song> = coroutineScope {
+        val homeDeferred = async { innerTubeClient.getAccountHomeRecommendations() }
+        val historyDeferred = async { innerTubeClient.getAccountHistory() }
+        val likedDeferred = async { innerTubeClient.getAccountLikedSongs() }
+
+        val homeSongs = homeDeferred.await()
+        val historySongs = historyDeferred.await()
+        val likedSongs = likedDeferred.await()
+
+        (homeSongs + historySongs + likedSongs).distinctBy { it.id }
     }
 }
 

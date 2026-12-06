@@ -131,15 +131,9 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    fun playSong(song: Song, allSongs: List<Song> = emptyList()) {
+    fun playSong(song: Song) {
         if (!song.isPlayable) return
-        if (allSongs.isNotEmpty()) {
-            val playable = allSongs.filter { it.isPlayable }
-            val index = playable.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
-            playbackRepository.playQueue(playable, index)
-        } else {
-            playbackRepository.playSong(song)
-        }
+        playbackRepository.playSong(song)
     }
 
     fun toggleFavorite(song: Song) {

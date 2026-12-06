@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -208,6 +209,11 @@ fun LibraryScreen(
             }
 
             // Tab Content
+            val songsListState = rememberLazyListState()
+            val playlistsListState = rememberLazyListState()
+            val favoritesListState = rememberLazyListState()
+            val artistsListState = rememberLazyListState()
+
             when (state.selectedTab) {
                 LibraryTab.SONGS -> {
                     if (state.songs.isEmpty()) {
@@ -217,16 +223,21 @@ fun LibraryScreen(
                         )
                     } else {
                         LazyColumn(
+                            state = songsListState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(bottom = 120.dp)
                         ) {
-                            item {
+                            item(key = "play_all_songs", contentType = "header") {
                                 PlayAllHeader(
                                     songCount = state.songs.size,
                                     onPlayAll = { viewModel.playAll(state.songs) }
                                 )
                             }
-                            items(state.songs) { song ->
+                            items(
+                                items = state.songs,
+                                key = { it.id },
+                                contentType = { "song_row" }
+                            ) { song ->
                                 SongItemRow(
                                     song = song,
                                     isPlaying = false,
@@ -246,40 +257,42 @@ fun LibraryScreen(
                         )
                     } else {
                         LazyColumn(
+                            state = playlistsListState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 120.dp)
                         ) {
-                            items(state.playlists) { playlist ->
-                                Surface(
+                            items(
+                                items = state.playlists,
+                                key = { it.id },
+                                contentType = { "playlist_row" }
+                            ) { playlist ->
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(vertical = 6.dp)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .clickable { onPlaylistClick(playlist.id) },
-                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .clickable { onPlaylistClick(playlist.id) }
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        AlbumArt(uri = playlist.artworkUri, size = 52.dp)
-                                        Spacer(modifier = Modifier.width(16.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = playlist.name,
-                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = playlist.description ?: "Playlist",
-                                                style = MaterialTheme.typography.bodySmall.copy(
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                ),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
+                                    AlbumArt(uri = playlist.artworkUri, size = 52.dp)
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = playlist.name,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = playlist.description ?: "Playlist",
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            ),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
@@ -294,16 +307,21 @@ fun LibraryScreen(
                         )
                     } else {
                         LazyColumn(
+                            state = favoritesListState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(bottom = 120.dp)
                         ) {
-                            item {
+                            item(key = "play_all_favorites", contentType = "header") {
                                 PlayAllHeader(
                                     songCount = state.favoriteSongs.size,
                                     onPlayAll = { viewModel.playAll(state.favoriteSongs) }
                                 )
                             }
-                            items(state.favoriteSongs) { song ->
+                            items(
+                                items = state.favoriteSongs,
+                                key = { it.id },
+                                contentType = { "song_row" }
+                            ) { song ->
                                 SongItemRow(
                                     song = song,
                                     isPlaying = false,
@@ -323,48 +341,50 @@ fun LibraryScreen(
                         )
                     } else {
                         LazyColumn(
+                            state = artistsListState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 120.dp)
                         ) {
-                            items(state.artists) { artist ->
-                                Surface(
+                            items(
+                                items = state.artists,
+                                key = { it.id },
+                                contentType = { "artist_row" }
+                            ) { artist ->
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(vertical = 4.dp)
-                                        .clip(RoundedCornerShape(12.dp)),
-                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .background(AccentPrimary.copy(alpha = 0.2f)),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .clip(CircleShape)
-                                                .background(AccentPrimary.copy(alpha = 0.2f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Person,
-                                                contentDescription = null,
-                                                tint = AccentPrimary,
-                                                modifier = Modifier.size(24.dp)
+                                        Icon(
+                                            imageVector = Icons.Default.Person,
+                                            contentDescription = null,
+                                            tint = AccentPrimary,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    Column {
+                                        Text(
+                                            text = artist.name,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                        Text(
+                                            text = "${artist.trackCount} tracks",
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
-                                        }
-                                        Spacer(modifier = Modifier.width(16.dp))
-                                        Column {
-                                            Text(
-                                                text = artist.name,
-                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                                            )
-                                            Text(
-                                                text = "${artist.trackCount} tracks",
-                                                style = MaterialTheme.typography.bodySmall.copy(
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            )
-                                        }
+                                        )
                                     }
                                 }
                             }

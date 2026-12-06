@@ -12,8 +12,10 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.tharun.mymusic.core.theme.ThemeMode
 import com.tharun.mymusic.domain.model.EqualizerConfig
 import com.tharun.mymusic.domain.model.EqualizerPreset
+import com.tharun.mymusic.domain.model.YouTubeAccount
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -39,6 +41,13 @@ class UserPreferencesDataStore @Inject constructor(
         val YOUTUBE_API_KEY = stringPreferencesKey("youtube_api_key")
         val LAST_PLAYED_SONG_ID = stringPreferencesKey("last_played_song_id")
         val LAST_PLAYED_POSITION = longPreferencesKey("last_played_position")
+        val YT_ACCOUNT_LINKED = booleanPreferencesKey("yt_account_linked")
+        val YT_ACCOUNT_NAME = stringPreferencesKey("yt_account_name")
+        val YT_ACCOUNT_HANDLE = stringPreferencesKey("yt_account_handle")
+        val YT_ACCOUNT_AVATAR = stringPreferencesKey("yt_account_avatar")
+        val YT_ACCOUNT_COOKIE = stringPreferencesKey("yt_account_cookie")
+        val YT_ACCOUNT_VISITOR_DATA = stringPreferencesKey("yt_account_visitor_data")
+        val YT_SYNCED_PLAYLISTS_MAP = stringPreferencesKey("yt_synced_playlists_map")
     }
 
     val themeMode: Flow<ThemeMode> = dataStore.data.map { preferences ->
@@ -119,6 +128,64 @@ class UserPreferencesDataStore @Inject constructor(
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.LAST_PLAYED_SONG_ID] = songId
             preferences[PreferencesKeys.LAST_PLAYED_POSITION] = positionMs
+        }
+    }
+
+    val youtubeAccount: Flow<YouTubeAccount> = dataStore.data.map { preferences ->
+        val cookie = preferences[PreferencesKeys.YT_ACCOUNT_COOKIE] ?: ""
+        val isLinked = (preferences[PreferencesKeys.YT_ACCOUNT_LINKED] ?: false) && cookie.isNotBlank()
+        YouTubeAccount(
+            isLinked = isLinked,
+            accountName = preferences[PreferencesKeys.YT_ACCOUNT_NAME] ?: "",
+            accountHandle = preferences[PreferencesKeys.YT_ACCOUNT_HANDLE] ?: "",
+            avatarUrl = preferences[PreferencesKeys.YT_ACCOUNT_AVATAR]?.takeIf { it.isNotBlank() },
+            cookie = cookie,
+            visitorData = preferences[PreferencesKeys.YT_ACCOUNT_VISITOR_DATA] ?: ""
+        )
+    }
+
+    suspend fun saveYouTubeAccount(account: YouTubeAccount) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.YT_ACCOUNT_LINKED] = account.isLinked && account.cookie.isNotBlank()
+            preferences[PreferencesKeys.YT_ACCOUNT_NAME] = account.accountName
+            preferences[PreferencesKeys.YT_ACCOUNT_HANDLE] = account.accountHandle
+            preferences[PreferencesKeys.YT_ACCOUNT_AVATAR] = account.avatarUrl ?: ""
+            preferences[PreferencesKeys.YT_ACCOUNT_COOKIE] = account.cookie
+            preferences[PreferencesKeys.YT_ACCOUNT_VISITOR_DATA] = account.visitorData
+        }
+    }
+
+    suspend fun clearYouTubeAccount() {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.YT_ACCOUNT_LINKED] = false
+            preferences[PreferencesKeys.YT_ACCOUNT_NAME] = ""
+            preferences[PreferencesKeys.YT_ACCOUNT_HANDLE] = ""
+            preferences[PreferencesKeys.YT_ACCOUNT_AVATAR] = ""
+            preferences[PreferencesKeys.YT_ACCOUNT_COOKIE] = ""
+            preferences[PreferencesKeys.YT_ACCOUNT_VISITOR_DATA] = ""
+        }
+    }
+
+    suspend fun getYouTubePlaylistMap(): Map<String, Long> {
+        val raw = dataStore.data.first()[PreferencesKeys.YT_SYNCED_PLAYLISTS_MAP]
+        if (raw.isNullOrBlank()) return emptyMap()
+        return try {
+            json.decodeFromString<Map<String, Long>>(raw)
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    suspend fun saveYouTubePlaylistMap(map: Map<String, Long>) {
+        val raw = json.encodeToString(map)
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.YT_SYNCED_PLAYLISTS_MAP] = raw
+        }
+    }
+
+    suspend fun clearYouTubePlaylistMap() {
+        dataStore.edit { preferences ->
+            preferences.remove(PreferencesKeys.YT_SYNCED_PLAYLISTS_MAP)
         }
     }
 }

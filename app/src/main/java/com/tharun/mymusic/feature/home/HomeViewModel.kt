@@ -6,6 +6,7 @@ import com.tharun.mymusic.core.model.UiState
 import com.tharun.mymusic.domain.model.Playlist
 import com.tharun.mymusic.domain.model.Song
 import com.tharun.mymusic.domain.repository.FavoriteRepository
+import com.tharun.mymusic.domain.repository.MusicDiscoveryRepository
 import com.tharun.mymusic.domain.repository.PlaybackRepository
 import com.tharun.mymusic.domain.repository.PlaylistRepository
 import com.tharun.mymusic.domain.usecase.GetHomeDataUseCase
@@ -32,18 +33,21 @@ class HomeViewModel @Inject constructor(
     private val getHomeDataUseCase: GetHomeDataUseCase,
     private val playbackRepository: PlaybackRepository,
     private val favoriteRepository: FavoriteRepository,
-    private val playlistRepository: PlaylistRepository
+    private val playlistRepository: PlaylistRepository,
+    private val musicDiscoveryRepository: MusicDiscoveryRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    private var loadJob: kotlinx.coroutines.Job? = null
 
     init {
         loadHomeData()
     }
 
     fun loadHomeData() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.value = HomeUiState.Loading
             getHomeDataUseCase()
                 .catch { e -> _uiState.value = HomeUiState.Error(e.message ?: "Failed to load home") }
@@ -64,7 +68,12 @@ class HomeViewModel @Inject constructor(
 
     fun playPlaylist(playlist: Playlist) {
         viewModelScope.launch {
-            val songs = playlistRepository.getSongsInPlaylist(playlist.id).first()
+            val localSongs = playlistRepository.getSongsInPlaylist(playlist.id).first()
+            val songs = if (localSongs.isNotEmpty()) {
+                localSongs
+            } else {
+                musicDiscoveryRepository.ensurePlaylistSongsLoaded(playlist.id)
+            }
             if (songs.isNotEmpty()) {
                 playbackRepository.playQueue(songs, 0)
             }

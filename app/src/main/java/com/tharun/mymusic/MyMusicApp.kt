@@ -5,16 +5,24 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import com.tharun.mymusic.data.remote.stream.OkHttpDownloader
 import dagger.hilt.android.HiltAndroidApp
+import okhttp3.OkHttpClient
 import org.schabi.newpipe.extractor.NewPipe
 import javax.inject.Inject
 
 @HiltAndroidApp
-class MyMusicApp : Application() {
+class MyMusicApp : Application(), ImageLoaderFactory {
 
     @Inject
     lateinit var okHttpDownloader: OkHttpDownloader
+
+    @Inject
+    lateinit var okHttpClient: OkHttpClient
 
     companion object {
         const val PLAYBACK_CHANNEL_ID = "music_playback_channel"
@@ -28,6 +36,25 @@ class MyMusicApp : Application() {
         } catch (_: Throwable) {
             // Ignore any initialization issues
         }
+    }
+
+    override fun newImageLoader(): ImageLoader {
+        return ImageLoader.Builder(this)
+            .okHttpClient(okHttpClient)
+            .memoryCache {
+                MemoryCache.Builder(this)
+                    .maxSizePercent(0.25)
+                    .build()
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(cacheDir.resolve("image_cache"))
+                    .maxSizeBytes(100L * 1024L * 1024L)
+                    .build()
+            }
+            .respectCacheHeaders(false)
+            .crossfade(150)
+            .build()
     }
 
     private fun createNotificationChannel() {

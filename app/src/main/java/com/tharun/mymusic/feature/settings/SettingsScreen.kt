@@ -1,5 +1,6 @@
 package com.tharun.mymusic.feature.settings
 
+import android.webkit.CookieManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,24 +16,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -53,9 +61,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.tharun.mymusic.core.theme.AccentCyan
 import com.tharun.mymusic.core.theme.AccentPrimary
 import com.tharun.mymusic.core.theme.ThemeMode
@@ -68,6 +78,7 @@ fun SettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     var showApiKeyDialog by remember { mutableStateOf(false) }
+    var showYouTubeLoginDialog by remember { mutableStateOf(false) }
     var apiKeyInput by remember { mutableStateOf("") }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -76,6 +87,16 @@ fun SettingsScreen(
             snackbarHostState.showSnackbar(it)
             viewModel.dismissMessage()
         }
+    }
+
+    if (showYouTubeLoginDialog) {
+        YouTubeAccountLoginDialog(
+            onDismiss = { showYouTubeLoginDialog = false },
+            onAccountCaptured = { cookie, visitorData ->
+                showYouTubeLoginDialog = false
+                viewModel.linkYouTubeAccount(cookie, visitorData)
+            }
+        )
     }
 
     if (showApiKeyDialog) {
@@ -134,6 +155,150 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
                 )
                 Spacer(modifier = Modifier.height(20.dp))
+            }
+
+            // YouTube Account Section
+            item {
+                SettingsSectionHeader("YouTube Account & Taste")
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        val account = state.youtubeAccount
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (account.isLinked && !account.avatarUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = account.avatarUrl,
+                                    contentDescription = account.accountName,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.AccountCircle,
+                                    contentDescription = null,
+                                    tint = if (account.isLinked) AccentCyan else AccentPrimary,
+                                    modifier = Modifier.size(44.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = if (account.isLinked) {
+                                            account.accountName.ifBlank { "YouTube Account" }
+                                        } else {
+                                            "Link YouTube Account"
+                                        },
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                                    )
+                                    if (account.isLinked) {
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Icon(
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = "Linked",
+                                            tint = AccentCyan,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = if (account.isLinked) {
+                                        val handlePart = account.accountHandle.takeIf { it.isNotBlank() }?.let { "$it • " } ?: ""
+                                        "${handlePart}Playing & recommending from your YouTube history & taste"
+                                    } else {
+                                        "Connect your YouTube account to play recommendations from your recent music, likes & taste"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        if (account.isLinked) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Button(
+                                    onClick = { viewModel.syncYouTubeAccount() },
+                                    enabled = !state.isSyncingAccount,
+                                    colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    if (state.isSyncingAccount) {
+                                        CircularProgressIndicator(
+                                            color = Color.White,
+                                            strokeWidth = 2.dp,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Sync,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(if (state.isSyncingAccount) "Syncing..." else "Sync Taste")
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        try {
+                                            CookieManager.getInstance().removeAllCookies(null)
+                                            CookieManager.getInstance().flush()
+                                        } catch (_: Throwable) {}
+                                        viewModel.unlinkYouTubeAccount()
+                                    },
+                                    enabled = !state.isSyncingAccount,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.LinkOff,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Unlink")
+                                }
+                            }
+                        } else {
+                            Button(
+                                onClick = { showYouTubeLoginDialog = true },
+                                enabled = !state.isSyncingAccount,
+                                colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                if (state.isSyncingAccount) {
+                                    CircularProgressIndicator(
+                                        color = Color.White,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Linking Account...")
+                                } else {
+                                    Text("Sign In & Link YouTube Account")
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(24.dp))
             }
 
             // Theme Section

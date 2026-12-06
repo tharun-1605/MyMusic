@@ -95,12 +95,13 @@ fun HomeScreen(
             }
             is HomeUiState.Success -> {
                 val data = s.data
+                val recentTop5 = remember(data.recentlyPlayed) { data.recentlyPlayed.take(5) }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 120.dp)
                 ) {
                     // Header Bar
-                    item {
+                    item(key = "header", contentType = "header") {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -135,7 +136,7 @@ fun HomeScreen(
 
                     // Featured Playlists Row
                     if (data.featuredPlaylists.isNotEmpty()) {
-                        item {
+                        item(key = "featured_playlists_section", contentType = "playlist_section") {
                             Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                                 Text(
                                     text = "Featured Playlists",
@@ -149,7 +150,11 @@ fun HomeScreen(
                                     contentPadding = PaddingValues(horizontal = 20.dp),
                                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
-                                    items(data.featuredPlaylists) { playlist ->
+                                    items(
+                                        items = data.featuredPlaylists,
+                                        key = { "featured_${it.id}_${it.name}" },
+                                        contentType = { "playlist_card" }
+                                    ) { playlist ->
                                         FeaturedPlaylistCard(
                                             playlist = playlist,
                                             onClick = { onPlaylistClick(playlist.id) },
@@ -162,8 +167,8 @@ fun HomeScreen(
                     }
 
                     // Recently Played Section
-                    if (data.recentlyPlayed.isNotEmpty()) {
-                        item {
+                    if (recentTop5.isNotEmpty()) {
+                        item(key = "recently_played_header", contentType = "section_header") {
                             Spacer(modifier = Modifier.height(24.dp))
                             Text(
                                 text = "Recently Played",
@@ -174,7 +179,11 @@ fun HomeScreen(
                             )
                         }
 
-                        items(data.recentlyPlayed.take(5)) { song ->
+                        items(
+                            items = recentTop5,
+                            key = { "recent_${it.id}" },
+                            contentType = { "song_row" }
+                        ) { song ->
                             SongItemRow(
                                 song = song,
                                 isPlaying = false,
@@ -188,7 +197,7 @@ fun HomeScreen(
                     }
 
                     // Discover / Trending Tracks
-                    item {
+                    item(key = "discover_header", contentType = "section_header") {
                         Spacer(modifier = Modifier.height(24.dp))
                         Row(
                             modifier = Modifier
@@ -206,7 +215,11 @@ fun HomeScreen(
                         }
                     }
 
-                    items(data.discoverSongs) { song ->
+                    items(
+                        items = data.discoverSongs,
+                        key = { "discover_${it.id}" },
+                        contentType = { "song_row" }
+                    ) { song ->
                         SongItemRow(
                             song = song,
                             isPlaying = false,
@@ -223,6 +236,9 @@ fun HomeScreen(
     }
 }
 
+private val FeaturedCardShape = RoundedCornerShape(16.dp)
+private val FeaturedArtShape = RoundedCornerShape(12.dp)
+
 @Composable
 fun FeaturedPlaylistCard(
     playlist: Playlist,
@@ -230,65 +246,64 @@ fun FeaturedPlaylistCard(
     onPlayClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    Column(
         modifier = modifier
             .width(180.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            .clip(FeaturedCardShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick)
+            .padding(12.dp)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(156.dp)
+                .clip(FeaturedArtShape)
+        ) {
+            AlbumArt(
+                uri = playlist.artworkUri,
+                size = 156.dp,
+                modifier = Modifier.fillMaxSize(),
+                shape = FeaturedArtShape
+            )
+
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(156.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .padding(8.dp)
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(AccentPrimary)
+                    .align(Alignment.BottomEnd)
+                    .clickable(onClick = onPlayClick),
+                contentAlignment = Alignment.Center
             ) {
-                AlbumArt(
-                    uri = playlist.artworkUri,
-                    modifier = Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(12.dp)
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = "Play",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
                 )
-
-                Box(
-                    modifier = Modifier
-                        .padding(8.dp)
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(AccentPrimary)
-                        .align(Alignment.BottomEnd)
-                        .clickable(onClick = onPlayClick),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = "Play",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
             }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = playlist.name,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(modifier = Modifier.height(2.dp))
-
-            Text(
-                text = playlist.description ?: "${playlist.songCount} songs",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                ),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
         }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = playlist.name,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        Text(
+            text = playlist.description ?: "${playlist.songCount} songs",
+            style = MaterialTheme.typography.bodySmall.copy(
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            ),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

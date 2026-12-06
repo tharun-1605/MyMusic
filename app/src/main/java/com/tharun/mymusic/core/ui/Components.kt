@@ -54,12 +54,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.tharun.mymusic.core.theme.AccentCyan
 import com.tharun.mymusic.core.theme.AccentPrimary
 import com.tharun.mymusic.core.theme.CharcoalCard
@@ -72,22 +74,41 @@ import com.tharun.mymusic.core.util.TimeUtils
 import com.tharun.mymusic.domain.model.AudioSourceProvider
 import com.tharun.mymusic.domain.model.Song
 
+private val SongRowShape = RoundedCornerShape(12.dp)
+private val MiniPlayerShape = RoundedCornerShape(16.dp)
+private val MiniArtShape = RoundedCornerShape(10.dp)
+private val BadgeShape = RoundedCornerShape(4.dp)
+private val PlaceholderGradient = Brush.linearGradient(listOf(Color(0xFF2A2A38), Color(0xFF16161F)))
+private val PlayingRowBackground = AccentPrimary.copy(alpha = 0.08f)
+private val YouTubeBadgeBg = Color(0xFFFF0000).copy(alpha = 0.18f)
+private val YouTubeBadgeText = Color(0xFFFF4D4D)
+private val SampleBadgeBg = AccentCyan.copy(alpha = 0.15f)
+
 @Composable
 fun AlbumArt(
     uri: String?,
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
-    shape: RoundedCornerShape = RoundedCornerShape(12.dp)
+    shape: RoundedCornerShape = SongRowShape
 ) {
-    Surface(
+    val context = LocalContext.current
+    val surfaceColor = MaterialTheme.colorScheme.surfaceVariant
+    Box(
         modifier = modifier
             .size(size)
-            .clip(shape),
-        color = MaterialTheme.colorScheme.surfaceVariant
+            .clip(shape)
+            .background(surfaceColor),
+        contentAlignment = Alignment.Center
     ) {
         if (!uri.isNullOrBlank()) {
+            val request = remember(uri, context) {
+                ImageRequest.Builder(context)
+                    .data(uri)
+                    .crossfade(150)
+                    .build()
+            }
             AsyncImage(
-                model = uri,
+                model = request,
                 contentDescription = "Album Artwork",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -96,11 +117,7 @@ fun AlbumArt(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF2A2A38), Color(0xFF16161F))
-                        )
-                    ),
+                    .background(PlaceholderGradient),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -122,120 +139,109 @@ fun SongItemRow(
     onFavoriteToggle: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onSongClick),
-        color = if (isPlaying) AccentPrimary.copy(alpha = 0.08f) else Color.Transparent
+            .clip(SongRowShape)
+            .then(if (isPlaying) Modifier.background(PlayingRowBackground) else Modifier)
+            .clickable(onClick = onSongClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box {
-                AlbumArt(uri = song.artworkUri, size = 48.dp)
-                if (isPlaying) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.Black.copy(alpha = 0.45f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = "Now Playing",
-                            tint = AccentPrimary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = song.title,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.SemiBold,
-                        color = if (isPlaying) AccentPrimary else MaterialTheme.colorScheme.onBackground
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (song.provider == AudioSourceProvider.YOUTUBE_METADATA) {
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = Color(0xFFFF0000).copy(alpha = 0.18f),
-                            modifier = Modifier.padding(end = 6.dp)
-                        ) {
-                            Text(
-                                text = "YouTube",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = Color(0xFFFF4D4D),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 9.sp
-                                ),
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                            )
-                        }
-                    } else if (song.provider == AudioSourceProvider.SAMPLE) {
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = AccentCyan.copy(alpha = 0.15f),
-                            modifier = Modifier.padding(end = 6.dp)
-                        ) {
-                            Text(
-                                text = "Licensed",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = AccentCyan,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 9.sp
-                                ),
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = song.artist,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-
-                    if (song.durationMs > 0) {
-                        Text(
-                            text = " • ${TimeUtils.formatDurationMs(song.durationMs)}",
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        )
-                    }
-                }
-            }
-
-            if (onFavoriteToggle != null) {
-                IconButton(
-                    onClick = onFavoriteToggle,
-                    modifier = Modifier.size(36.dp)
+        Box {
+            AlbumArt(uri = song.artworkUri, size = 48.dp)
+            if (isPlaying) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(SongRowShape)
+                        .background(Color.Black.copy(alpha = 0.45f)),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = "Favorite",
-                        tint = if (song.isFavorite) AccentPrimary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.size(20.dp)
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = "Now Playing",
+                        tint = AccentPrimary,
+                        modifier = Modifier.size(24.dp)
                     )
                 }
+            }
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = song.title,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.SemiBold,
+                    color = if (isPlaying) AccentPrimary else MaterialTheme.colorScheme.onBackground
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (song.provider == AudioSourceProvider.YOUTUBE_METADATA) {
+                    Text(
+                        text = "YouTube",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = YouTubeBadgeText,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.sp
+                        ),
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .background(YouTubeBadgeBg, BadgeShape)
+                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                    )
+                } else if (song.provider == AudioSourceProvider.SAMPLE) {
+                    Text(
+                        text = "Licensed",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = AccentCyan,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.sp
+                        ),
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .background(SampleBadgeBg, BadgeShape)
+                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                    )
+                }
+
+                Text(
+                    text = song.artist,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+
+                if (song.durationMs > 0) {
+                    Text(
+                        text = " • ${TimeUtils.formatDurationMs(song.durationMs)}",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    )
+                }
+            }
+        }
+
+        if (onFavoriteToggle != null) {
+            IconButton(
+                onClick = onFavoriteToggle,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    imageVector = if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    contentDescription = "Favorite",
+                    tint = if (song.isFavorite) AccentPrimary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }
@@ -275,8 +281,7 @@ fun GlowingPlayButton(
 fun MiniPlayer(
     song: Song?,
     isPlaying: Boolean,
-    progressMs: Long,
-    durationMs: Long,
+    progressContent: @Composable () -> Unit,
     onPlayPauseClick: () -> Unit,
     onNextClick: () -> Unit,
     onClick: () -> Unit,
@@ -284,29 +289,18 @@ fun MiniPlayer(
 ) {
     if (song == null) return
 
-    val progressFraction = if (durationMs > 0) {
-        (progressMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-    } else 0f
-
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(MiniPlayerShape)
             .clickable(onClick = onClick),
         color = MaterialTheme.colorScheme.surfaceVariant,
-        tonalElevation = 6.dp,
-        shadowElevation = 8.dp
+        tonalElevation = 4.dp,
+        shadowElevation = 4.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            LinearProgressIndicator(
-                progress = { progressFraction },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.5.dp),
-                color = AccentPrimary,
-                trackColor = Color.Transparent
-            )
+            progressContent()
 
             Row(
                 modifier = Modifier
@@ -314,7 +308,7 @@ fun MiniPlayer(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AlbumArt(uri = song.artworkUri, size = 44.dp, shape = RoundedCornerShape(10.dp))
+                AlbumArt(uri = song.artworkUri, size = 44.dp, shape = MiniArtShape)
 
                 Spacer(modifier = Modifier.width(12.dp))
 
@@ -356,6 +350,25 @@ fun MiniPlayer(
             }
         }
     }
+}
+
+@Composable
+fun MiniPlayerProgressBar(
+    progressMs: Long,
+    durationMs: Long
+) {
+    val progressFraction = if (durationMs > 0) {
+        (progressMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+
+    LinearProgressIndicator(
+        progress = { progressFraction },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(2.5.dp),
+        color = AccentPrimary,
+        trackColor = Color.Transparent
+    )
 }
 
 @Composable

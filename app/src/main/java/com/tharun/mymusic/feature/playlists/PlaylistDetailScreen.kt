@@ -285,7 +285,11 @@ fun PlaylistDetailScreen(
                         )
                     }
                 } else {
-                    itemsIndexed(state.songs) { index, song ->
+                    itemsIndexed(
+                        items = state.songs,
+                        key = { _, song -> song.id },
+                        contentType = { _, _ -> "song_row" }
+                    ) { _, song ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

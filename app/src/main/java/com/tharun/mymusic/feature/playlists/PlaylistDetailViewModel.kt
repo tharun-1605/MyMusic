@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.tharun.mymusic.domain.model.Playlist
 import com.tharun.mymusic.domain.model.Song
 import com.tharun.mymusic.domain.repository.FavoriteRepository
+import com.tharun.mymusic.domain.repository.MusicDiscoveryRepository
 import com.tharun.mymusic.domain.repository.PlaybackRepository
 import com.tharun.mymusic.domain.repository.PlaylistRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,19 +30,39 @@ class PlaylistDetailViewModel @Inject constructor(
     private val playlistRepository: PlaylistRepository,
     private val playbackRepository: PlaybackRepository,
     private val favoriteRepository: FavoriteRepository,
+    private val musicDiscoveryRepository: MusicDiscoveryRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
-    private val playlistId: Long = savedStateHandle.get<String>("playlistId")?.toLongOrNull() ?: 0L
+    private val playlistId: Long = savedStateHandle.get<Long>("playlistId")
+        ?: savedStateHandle.get<String>("playlistId")?.toLongOrNull()
+        ?: 0L
+
+    private val _isFetchingRemoteTracks = MutableStateFlow(false)
+
+    init {
+        if (playlistId > 0L) {
+            viewModelScope.launch {
+                _isFetchingRemoteTracks.value = true
+                try {
+                    musicDiscoveryRepository.ensurePlaylistSongsLoaded(playlistId)
+                } catch (_: Exception) {
+                } finally {
+                    _isFetchingRemoteTracks.value = false
+                }
+            }
+        }
+    }
 
     val uiState: StateFlow<PlaylistDetailUiState> = combine(
         playlistRepository.getPlaylistById(playlistId),
-        playlistRepository.getSongsInPlaylist(playlistId)
-    ) { playlist, songs ->
+        playlistRepository.getSongsInPlaylist(playlistId),
+        _isFetchingRemoteTracks
+    ) { playlist, songs, isFetching ->
         PlaylistDetailUiState(
             playlist = playlist,
             songs = songs,
-            isLoading = false
+            isLoading = (playlist == null && isFetching) || (songs.isEmpty() && isFetching)
         )
     }.stateIn(
         scope = viewModelScope,

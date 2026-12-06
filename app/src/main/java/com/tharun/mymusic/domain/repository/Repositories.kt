@@ -11,6 +11,7 @@ import com.tharun.mymusic.domain.model.Playlist
 import com.tharun.mymusic.domain.model.RepeatMode
 import com.tharun.mymusic.domain.model.SearchResult
 import com.tharun.mymusic.domain.model.Song
+import com.tharun.mymusic.domain.model.YouTubeAccount
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -64,6 +65,9 @@ interface MusicDiscoveryRepository {
     fun getTrendingSongs(): Flow<Resource<List<Song>>>
     fun getRelatedSongs(videoId: String): Flow<List<Song>>
     fun getFeaturedPlaylists(): Flow<Resource<List<Playlist>>>
+    suspend fun syncYouTubeAccountData(): Int
+    suspend fun ensurePlaylistSongsLoaded(playlistId: Long): List<Song>
+    suspend fun clearYouTubeSyncedPlaylists()
 }
 
 interface PlaybackRepository {
@@ -90,4 +94,7 @@ interface UserPreferencesRepository {
     suspend fun saveEqualizerConfig(config: EqualizerConfig)
     val youtubeApiKey: Flow<String>
     suspend fun setYoutubeApiKey(key: String)
+    val youtubeAccount: Flow<YouTubeAccount>
+    suspend fun saveYouTubeAccount(account: YouTubeAccount)
+    suspend fun clearYouTubeAccount()
 }

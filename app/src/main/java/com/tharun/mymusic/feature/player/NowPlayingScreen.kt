@@ -60,7 +60,25 @@ import com.tharun.mymusic.core.ui.AlbumArt
 import com.tharun.mymusic.core.ui.EmptyStateView
 import com.tharun.mymusic.core.ui.GlowingPlayButton
 import com.tharun.mymusic.core.util.TimeUtils
+import com.tharun.mymusic.domain.model.PlaybackState
 import com.tharun.mymusic.domain.model.RepeatMode
+import com.tharun.mymusic.domain.model.Song
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+private data class NowPlayingStaticState(
+    val currentSong: Song? = null,
+    val isPlaying: Boolean = false,
+    val repeatMode: RepeatMode = RepeatMode.OFF,
+    val isShuffleEnabled: Boolean = false,
+    val queueSize: Int = 0
+)
+
+private data class NowPlayingProgressState(
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,7 +90,29 @@ fun NowPlayingScreen(
     onQueueClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val state by viewModel.playbackState.collectAsState()
+    val state by remember(viewModel) {
+        viewModel.playbackState
+            .map {
+                NowPlayingStaticState(
+                    currentSong = it.currentSong,
+                    isPlaying = it.isPlaying,
+                    repeatMode = it.repeatMode,
+                    isShuffleEnabled = it.isShuffleEnabled,
+                    queueSize = it.queue.size
+                )
+            }
+            .distinctUntilChanged()
+    }.collectAsState(
+        initial = viewModel.playbackState.value.let {
+            NowPlayingStaticState(
+                currentSong = it.currentSong,
+                isPlaying = it.isPlaying,
+                repeatMode = it.repeatMode,
+                isShuffleEnabled = it.isShuffleEnabled,
+                queueSize = it.queue.size
+            )
+        }
+    )
     val song = state.currentSong
 
     if (song == null) {
@@ -90,17 +130,6 @@ fun NowPlayingScreen(
         }
         return
     }
-
-    var isUserSeeking by remember { mutableStateOf(false) }
-    var seekPositionSlider by remember { mutableFloatStateOf(0f) }
-
-    val currentPosition = if (isUserSeeking) {
-        seekPositionSlider.toLong()
-    } else {
-        state.currentPositionMs
-    }
-
-    val totalDuration = state.durationMs.coerceAtLeast(song.durationMs)
 
     Column(
         modifier = modifier
@@ -158,7 +187,7 @@ fun NowPlayingScreen(
             modifier = Modifier
                 .fillMaxWidth(0.85f)
                 .aspectRatio(1f)
-                .shadow(elevation = 24.dp, shape = RoundedCornerShape(24.dp), spotColor = AccentPrimary)
+                .shadow(elevation = 16.dp, shape = RoundedCornerShape(24.dp), spotColor = AccentPrimary)
                 .clip(RoundedCornerShape(24.dp))
         ) {
             AlbumArt(
@@ -209,48 +238,12 @@ fun NowPlayingScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Progress Slider & Timestamps
-        Column(modifier = Modifier.fillMaxWidth()) {
-            val maxRange = (if (totalDuration > 0L) totalDuration.toFloat() else 1f).coerceAtLeast(1f)
-            val sliderValue = currentPosition.toFloat().coerceIn(0f, maxRange)
-
-            Slider(
-                value = sliderValue,
-                onValueChange = {
-                    isUserSeeking = true
-                    seekPositionSlider = it
-                },
-                onValueChangeFinished = {
-                    viewModel.seekTo(seekPositionSlider.toLong())
-                    isUserSeeking = false
-                },
-                valueRange = 0f..maxRange,
-                colors = SliderDefaults.colors(
-                    thumbColor = AccentPrimary,
-                    activeTrackColor = AccentPrimary,
-                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = TimeUtils.formatDurationMs(currentPosition),
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                )
-                Text(
-                    text = TimeUtils.formatDurationMs(totalDuration),
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                )
-            }
-        }
+        // Progress Slider & Timestamps (isolated so 500ms position ticks don't recompose artwork/shadows)
+        NowPlayingProgressSection(
+            playbackStateFlow = viewModel.playbackState,
+            fallbackDurationMs = song.durationMs,
+            onSeek = { viewModel.seekTo(it) }
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -355,11 +348,76 @@ fun NowPlayingScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Queue (${state.queue.size})",
+                        text = "Queue (${state.queueSize})",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun NowPlayingProgressSection(
+    playbackStateFlow: StateFlow<PlaybackState>,
+    fallbackDurationMs: Long,
+    onSeek: (Long) -> Unit
+) {
+    val progress by remember(playbackStateFlow) {
+        playbackStateFlow
+            .map { NowPlayingProgressState(it.currentPositionMs, it.durationMs) }
+            .distinctUntilChanged()
+    }.collectAsState(
+        initial = playbackStateFlow.value.let {
+            NowPlayingProgressState(it.currentPositionMs, it.durationMs)
+        }
+    )
+
+    var isUserSeeking by remember { mutableStateOf(false) }
+    var seekPositionSlider by remember { mutableFloatStateOf(0f) }
+
+    val currentPosition = if (isUserSeeking) seekPositionSlider.toLong() else progress.positionMs
+    val totalDuration = progress.durationMs.coerceAtLeast(fallbackDurationMs)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        val maxRange = (if (totalDuration > 0L) totalDuration.toFloat() else 1f).coerceAtLeast(1f)
+        val sliderValue = currentPosition.toFloat().coerceIn(0f, maxRange)
+
+        Slider(
+            value = sliderValue,
+            onValueChange = {
+                isUserSeeking = true
+                seekPositionSlider = it
+            },
+            onValueChangeFinished = {
+                onSeek(seekPositionSlider.toLong())
+                isUserSeeking = false
+            },
+            valueRange = 0f..maxRange,
+            colors = SliderDefaults.colors(
+                thumbColor = AccentPrimary,
+                activeTrackColor = AccentPrimary,
+                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = TimeUtils.formatDurationMs(currentPosition),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            )
+            Text(
+                text = TimeUtils.formatDurationMs(totalDuration),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            )
         }
     }
 }

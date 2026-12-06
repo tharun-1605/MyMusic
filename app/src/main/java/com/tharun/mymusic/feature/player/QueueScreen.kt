@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +44,13 @@ import com.tharun.mymusic.core.theme.AccentPrimary
 import com.tharun.mymusic.core.ui.AlbumArt
 import com.tharun.mymusic.core.ui.EmptyStateView
 import com.tharun.mymusic.domain.model.Song
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+private data class QueueUiState(
+    val queue: List<Song> = emptyList(),
+    val currentQueueIndex: Int = -1
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,7 +59,15 @@ fun QueueScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val state by viewModel.playbackState.collectAsState()
+    val state by remember(viewModel) {
+        viewModel.playbackState
+            .map { QueueUiState(it.queue, it.currentQueueIndex) }
+            .distinctUntilChanged()
+    }.collectAsState(
+        initial = viewModel.playbackState.value.let {
+            QueueUiState(it.queue, it.currentQueueIndex)
+        }
+    )
     val queue = state.queue
     val currentIndex = state.currentQueueIndex
 

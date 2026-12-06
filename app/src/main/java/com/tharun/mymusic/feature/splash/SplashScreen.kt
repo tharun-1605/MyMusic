@@ -35,6 +35,7 @@ import com.tharun.mymusic.core.theme.AccentPrimary
 import com.tharun.mymusic.core.theme.PrimaryGradient
 import com.tharun.mymusic.data.repository.PlaylistRepositoryImpl
 import com.tharun.mymusic.data.repository.SongRepositoryImpl
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 
 @Composable
@@ -47,18 +48,21 @@ fun SplashScreen(
     val scale = remember { Animatable(0.4f) }
 
     LaunchedEffect(Unit) {
-        // Initialize sample catalog if first launch
-        songRepository.seedSampleCatalogIfEmpty()
-        playlistRepository.seedSamplePlaylistsIfEmpty()
+        // Initialize sample catalog in parallel with animation
+        val seedJob = async {
+            songRepository.seedSampleCatalogIfEmpty()
+            playlistRepository.seedSamplePlaylistsIfEmpty()
+        }
 
         scale.animateTo(
             targetValue = 1f,
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessLow
+                stiffness = Spring.StiffnessMediumLow
             )
         )
-        delay(600)
+        seedJob.await()
+        delay(120)
         onNavigateToHome()
     }
 

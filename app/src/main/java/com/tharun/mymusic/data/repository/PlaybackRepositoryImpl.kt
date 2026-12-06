@@ -12,6 +12,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.tharun.mymusic.core.dispatchers.DispatcherProvider
+import com.tharun.mymusic.data.local.dao.FavoriteDao
+import com.tharun.mymusic.data.local.dao.RecentlyPlayedDao
 import com.tharun.mymusic.data.local.dao.SongDao
 import com.tharun.mymusic.data.local.entity.SongEntity
 import com.tharun.mymusic.data.remote.sample.SamplePermittedCatalog
@@ -30,6 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -44,7 +47,9 @@ class PlaybackRepositoryImpl @Inject constructor(
     private val dispatchers: DispatcherProvider,
     private val streamResolver: YouTubeStreamResolver,
     private val innerTubeClient: YouTubeMusicInnerTubeClient,
-    private val songDao: SongDao
+    private val songDao: SongDao,
+    private val recentlyPlayedDao: RecentlyPlayedDao,
+    private val favoriteDao: FavoriteDao
 ) : PlaybackRepository {
 
     private val repositoryScope = CoroutineScope(dispatchers.main + Job())
@@ -58,6 +63,14 @@ class PlaybackRepositoryImpl @Inject constructor(
     override val playbackState: StateFlow<PlaybackState> = _playbackState.asStateFlow()
 
     private val activeQueueSongs = CopyOnWriteArrayList<Song>()
+    @Volatile
+    private var queueSnapshot: List<Song> = emptyList()
+
+    private fun refreshQueueSnapshot(): List<Song> {
+        val snapshot = activeQueueSongs.toList()
+        queueSnapshot = snapshot
+        return snapshot
+    }
 
     init {
         connectToService()
@@ -121,6 +134,28 @@ class PlaybackRepositoryImpl @Inject constructor(
                         try {
                             songDao.insertSong(SongEntity.fromDomain(currentSong))
                         } catch (_: Throwable) {}
+
+                        // Safety net: if ExoPlayer auto-transitioned before pre-resolution completed, resolve real stream now
+                        val vId = currentSong.youtubeVideoId?.takeIf { it.isNotBlank() }
+                            ?: if (currentSong.id.startsWith("yt_")) currentSong.id.removePrefix("yt_") else null
+                        if (!vId.isNullOrBlank() && currentSong.mediaUri?.contains("googlevideo.com") != true) {
+                            try {
+                                val resolved = streamResolver.resolveAudioStream(vId)
+                                if (resolved.isNotBlank() && resolved != currentSong.mediaUri) {
+                                    val updated = currentSong.copy(mediaUri = resolved, isPlayable = true)
+                                    activeQueueSongs[idx] = updated
+                                    refreshQueueSnapshot()
+                                    withContext(dispatchers.main) {
+                                        val ctrl = controller
+                                        if (ctrl != null && idx < ctrl.mediaItemCount && idx == ctrl.currentMediaItemIndex) {
+                                            ctrl.replaceMediaItem(idx, updated.toMediaItem())
+                                            ctrl.play()
+                                            syncStateFromController()
+                                        }
+                                    }
+                                }
+                            } catch (_: Throwable) {}
+                        }
                     }
 
                     // Preload the next upcoming track immediately
@@ -176,7 +211,7 @@ class PlaybackRepositoryImpl @Inject constructor(
                 durationMs = c.duration.coerceAtLeast(0L),
                 repeatMode = repeat,
                 isShuffleEnabled = c.shuffleModeEnabled,
-                queue = activeQueueSongs.toList(),
+                queue = queueSnapshot,
                 currentQueueIndex = c.currentMediaItemIndex
             )
         }
@@ -188,11 +223,16 @@ class PlaybackRepositoryImpl @Inject constructor(
             while (isActive) {
                 val c = controller
                 if (c != null && c.isPlaying) {
-                    _playbackState.update {
-                        it.copy(
-                            currentPositionMs = c.currentPosition.coerceAtLeast(0L),
-                            durationMs = c.duration.coerceAtLeast(0L)
-                        )
+                    val pos = c.currentPosition.coerceAtLeast(0L)
+                    val dur = c.duration.coerceAtLeast(0L)
+                    val current = _playbackState.value
+                    if (pos != current.currentPositionMs || dur != current.durationMs) {
+                        _playbackState.update {
+                            it.copy(
+                                currentPositionMs = pos,
+                                durationMs = dur
+                            )
+                        }
                     }
                 }
                 delay(500)
@@ -217,13 +257,14 @@ class PlaybackRepositoryImpl @Inject constructor(
 
         activeQueueSongs.clear()
         activeQueueSongs.addAll(songs)
+        val snapshot = refreshQueueSnapshot()
 
         _playbackState.update {
             it.copy(
                 currentSong = targetSong,
                 isBuffering = true,
                 isPlaying = false,
-                queue = activeQueueSongs.toList(),
+                queue = snapshot,
                 currentQueueIndex = safeIndex
             )
         }
@@ -262,6 +303,7 @@ class PlaybackRepositoryImpl @Inject constructor(
             val resolvedSongs = songs.toMutableList()
             resolvedSongs[safeIndex] = resolvedTarget
             activeQueueSongs[safeIndex] = resolvedTarget
+            refreshQueueSnapshot()
 
             // 2. Play target song immediately on the controller
             withContext(dispatchers.main) {
@@ -281,8 +323,8 @@ class PlaybackRepositoryImpl @Inject constructor(
             // 3. Immediately pre-resolve the upcoming track (safeIndex + 1)
             preloadUpcomingTrack(safeIndex + 1)
 
-            // 4. If queue is small (e.g. single song played from search/home), fetch related songs (Spotify-like Radio autoplay)
-            if (!targetVideoId.isNullOrBlank() && songs.size <= 2) {
+            // 4. If queue is small (e.g. single song played from search), fetch similar / frequently played songs for autoplay
+            if (songs.size <= 2) {
                 fetchMoreRelatedSongs(resolvedTarget)
             }
         }
@@ -327,6 +369,7 @@ class PlaybackRepositoryImpl @Inject constructor(
 
                 val updatedNext = nextSong.copy(mediaUri = realStream, isPlayable = true)
                 activeQueueSongs[nextIdx] = updatedNext
+                refreshQueueSnapshot()
 
                 try {
                     songDao.insertSong(SongEntity.fromDomain(updatedNext))
@@ -354,23 +397,18 @@ class PlaybackRepositoryImpl @Inject constructor(
                 }
             }
         } else {
-            // End of queue reached: Autoplay related songs matching language, artist & theme!
+            // End of queue reached: Autoplay similar songs or user's frequently/recently played songs
             val currentSong = activeQueueSongs.getOrNull(currentIdx)
                 ?: _playbackState.value.currentSong
             if (currentSong != null) {
-                val vId = currentSong.youtubeVideoId?.takeIf { it.isNotBlank() }
-                    ?: if (currentSong.id.startsWith("yt_")) currentSong.id.removePrefix("yt_") else null
-
-                if (!vId.isNullOrBlank()) {
-                    _playbackState.update { it.copy(isBuffering = true) }
-                    repositoryScope.launch(dispatchers.io) {
-                        val related = innerTubeClient.getRelatedSongs(vId)
-                        if (related.isNotEmpty()) {
-                            appendAndPlayAutoplay(related)
-                        } else {
-                            withContext(dispatchers.main) {
-                                _playbackState.update { it.copy(isBuffering = false) }
-                            }
+                _playbackState.update { it.copy(isBuffering = true) }
+                repositoryScope.launch(dispatchers.io) {
+                    val recommendations = fetchAutoplayRecommendations(currentSong)
+                    if (recommendations.isNotEmpty()) {
+                        appendAndPlayAutoplay(recommendations)
+                    } else {
+                        withContext(dispatchers.main) {
+                            _playbackState.update { it.copy(isBuffering = false) }
                         }
                     }
                 }
@@ -404,6 +442,7 @@ class PlaybackRepositoryImpl @Inject constructor(
                 }
                 val updatedPrev = prevSong.copy(mediaUri = realStream, isPlayable = true)
                 activeQueueSongs[prevIdx] = updatedPrev
+                refreshQueueSnapshot()
 
                 withContext(dispatchers.main) {
                     val ctrl = controller ?: return@withContext
@@ -457,6 +496,7 @@ class PlaybackRepositoryImpl @Inject constructor(
             val c = controller ?: return
             if (index in 0 until activeQueueSongs.size) {
                 activeQueueSongs.removeAt(index)
+                refreshQueueSnapshot()
                 if (index < c.mediaItemCount) {
                     c.removeMediaItem(index)
                 }
@@ -473,6 +513,7 @@ class PlaybackRepositoryImpl @Inject constructor(
             if (fromIndex in 0 until activeQueueSongs.size && toIndex in 0 until activeQueueSongs.size) {
                 val item = activeQueueSongs.removeAt(fromIndex)
                 activeQueueSongs.add(toIndex, item)
+                refreshQueueSnapshot()
                 if (fromIndex < c.mediaItemCount && toIndex < c.mediaItemCount) {
                     c.moveMediaItem(fromIndex, toIndex)
                 }
@@ -487,6 +528,7 @@ class PlaybackRepositoryImpl @Inject constructor(
         try {
             val c = controller ?: return
             activeQueueSongs.clear()
+            refreshQueueSnapshot()
             c.clearMediaItems()
             syncStateFromController()
         } catch (e: Throwable) {
@@ -509,6 +551,7 @@ class PlaybackRepositoryImpl @Inject constructor(
                     if (resolved.isNotBlank() && resolved != s.mediaUri) {
                         val updated = s.copy(mediaUri = resolved, isPlayable = true)
                         activeQueueSongs[index] = updated
+                        refreshQueueSnapshot()
                         withContext(dispatchers.main) {
                             val ctrl = controller
                             if (ctrl != null && index < ctrl.mediaItemCount && index != ctrl.currentMediaItemIndex) {
@@ -521,27 +564,60 @@ class PlaybackRepositoryImpl @Inject constructor(
         }
     }
 
-    private fun fetchMoreRelatedSongs(seedSong: Song) {
+    private suspend fun fetchAutoplayRecommendations(seedSong: Song): List<Song> {
+        val existingIds = activeQueueSongs.map { it.id }.toSet()
         val vId = seedSong.youtubeVideoId?.takeIf { it.isNotBlank() }
             ?: if (seedSong.id.startsWith("yt_")) seedSong.id.removePrefix("yt_") else null
-        if (vId.isNullOrBlank()) return
 
+        val similarSongs = mutableListOf<Song>()
+
+        if (!vId.isNullOrBlank()) {
+            try {
+                similarSongs.addAll(innerTubeClient.getRelatedSongs(vId))
+            } catch (_: Throwable) {}
+        }
+
+        if (similarSongs.isEmpty() && seedSong.artist.isNotBlank() &&
+            !seedSong.artist.equals("Unknown Artist", ignoreCase = true) &&
+            !seedSong.artist.equals("YouTube Music", ignoreCase = true)
+        ) {
+            try {
+                similarSongs.addAll(innerTubeClient.search(seedSong.artist).songs)
+            } catch (_: Throwable) {}
+        }
+
+        val recentAndFrequent = try {
+            val recent = recentlyPlayedDao.getRecentlyPlayed(15).first().map { it.toDomain() }
+            val favorites = favoriteDao.getFavoriteSongs().first().map { it.toDomain(isFavorite = true) }
+            (recent + favorites)
+        } catch (_: Throwable) {
+            emptyList()
+        }
+
+        return (similarSongs + recentAndFrequent)
+            .distinctBy { it.id }
+            .filter { it.id != seedSong.id && !existingIds.contains(it.id) }
+    }
+
+    private fun fetchMoreRelatedSongs(seedSong: Song) {
         autoplayJob?.cancel()
         autoplayJob = repositoryScope.launch(dispatchers.io) {
             try {
-                val related = innerTubeClient.getRelatedSongs(vId)
-                if (related.isNotEmpty()) {
-                    val existingIds = activeQueueSongs.map { it.id }.toSet()
-                    val newTracks = related.filter { !existingIds.contains(it.id) }
-                    if (newTracks.isNotEmpty()) {
-                        activeQueueSongs.addAll(newTracks)
-                        withContext(dispatchers.main) {
-                            val ctrl = controller
-                            if (ctrl != null) {
-                                ctrl.addMediaItems(newTracks.map { it.toMediaItem() })
-                            }
-                            _playbackState.update { it.copy(queue = activeQueueSongs.toList()) }
+                val newTracks = fetchAutoplayRecommendations(seedSong)
+                if (newTracks.isNotEmpty()) {
+                    activeQueueSongs.addAll(newTracks)
+                    val snapshot = refreshQueueSnapshot()
+                    var nextIndexToPreload = -1
+                    withContext(dispatchers.main) {
+                        val ctrl = controller
+                        if (ctrl != null) {
+                            ctrl.addMediaItems(newTracks.map { it.toMediaItem() })
+                            nextIndexToPreload = ctrl.currentMediaItemIndex + 1
                         }
+                        _playbackState.update { it.copy(queue = snapshot) }
+                    }
+                    if (nextIndexToPreload in 0 until activeQueueSongs.size) {
+                        preloadUpcomingTrack(nextIndexToPreload)
                     }
                 }
             } catch (_: Throwable) {}
@@ -566,6 +642,7 @@ class PlaybackRepositoryImpl @Inject constructor(
         val resolvedFirst = firstNew.copy(mediaUri = realStream, isPlayable = true)
         val playIndex = activeQueueSongs.size
         activeQueueSongs.addAll(listOf(resolvedFirst) + newTracks.drop(1))
+        refreshQueueSnapshot()
 
         try {
             songDao.insertSong(SongEntity.fromDomain(resolvedFirst))

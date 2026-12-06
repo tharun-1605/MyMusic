@@ -142,7 +142,11 @@ fun LyricsScreen(
                         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 60.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        itemsIndexed(lines) { index, line ->
+                        itemsIndexed(
+                            items = lines,
+                            key = { index, _ -> index },
+                            contentType = { _, _ -> "lyric_line" }
+                        ) { index, line ->
                             val isActive = index == state.activeLineIndex
 
                             Text(

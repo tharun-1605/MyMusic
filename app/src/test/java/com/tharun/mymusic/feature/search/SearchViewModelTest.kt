@@ -77,4 +77,13 @@ class SearchViewModelTest {
         viewModel.onFilterChange(SearchFilter.YOUTUBE_DISCOVERY)
         assertEquals(SearchFilter.YOUTUBE_DISCOVERY, viewModel.selectedFilter.value)
     }
+
+    @Test
+    fun `playSong plays only selected song for similar or frequent autoplay instead of queuing search list`() {
+        val clickedSong = Song(id = "yt_abc", title = "Clicked Song", artist = "Artist A", isPlayable = true)
+        viewModel.playSong(clickedSong)
+
+        io.mockk.verify(exactly = 1) { playbackRepo.playSong(clickedSong) }
+        io.mockk.verify(exactly = 0) { playbackRepo.playQueue(any(), any()) }
+    }
 }
