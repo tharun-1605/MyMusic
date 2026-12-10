@@ -66,24 +66,6 @@
 
 ---
 
-## 🚀 SimpMusic-Inspired Architecture & Zero-API-Key Streaming
-
-Following popular modern open-source music players like **SimpMusic** and **InnerTune**, MyMusic now features an out-of-the-box streaming architecture:
-- **InnerTube Music Discovery Engine**: Queries YouTube Music's internal endpoints directly (`https://music.youtube.com/youtubei/v1/search`) using `WEB_REMIX` context. **No Google Cloud API key or account configuration is required.**
-- **Instant Playback**: Tapping any song in Search, Home, Playlists, or Library immediately begins playback in the app without roadblock dialogs or redirects.
-- **Multi-Tier Stream Resolution Engine**:
-  1. *Tier 1 (NewPipeExtractor)*: High-performance stream extractor with signature deciphering and throttling deobfuscation.
-  2. *Tier 2 (High-Speed Fallback)*: Public Invidious and Piped stream endpoints.
-  3. *Tier 3 (Local/Sample Resiliency)*: Fallback permitted audio ensuring playback never fails or terminates with an unhandled exception.
-- **Crash-Proof Foreground Playback & Audio Effects**:
-  - Registered `music_playback_channel` with low importance on app and service startup.
-  - Media3 `DefaultMediaNotificationProvider` bound with custom small icon `ic_music_note` and valid channel.
-  - Defensive audio effect attachment (`AudioEffectController`) ensuring emulator and device hardware quirks do not crash the app.
-  - Compose `Slider` range coercion preventing `IllegalArgumentException` on dynamic tracks.
-  - Network-resilient `OkHttpDataSource.Factory` for seamless HTTPS streaming.
-
----
-
 ## 🏛️ Clean Architecture & Tech Stack
 
 ```
@@ -160,18 +142,6 @@ app/build/outputs/apk/debug/app-debug.apk
 ```
 
 ---
-
-## 🧪 Testing Coverage
-
-The automated test suite verifies:
-- **`LrcParserTest`**: Parsing timestamped LRC files, binary-search synchronized line calculation across all playback intervals, and handling plain-text/empty lyrics.
-- **`TimeUtilsTest`**: Formatting milliseconds to `mm:ss` and parsing ISO 8601 duration strings (`PT3M45S`).
-- **`RoomDatabaseTest`**: In-memory database testing of `SongDao`, `PlaylistDao`, `FavoriteDao`, `RecentlyPlayedDao`, `SearchHistoryDao`, and `LyricsDao`, including playlist song ordering and transactions.
-- **`UseCasesTest`**: Business logic testing of `GetHomeDataUseCase`, `SearchMusicUseCase`, `ToggleFavoriteUseCase`, and `ManagePlaylistUseCase`.
-- **`PlayerViewModelTest`**: Play, pause, skip, seek, shuffle, and repeat mode cycling.
-- **`SearchViewModelTest`**: Search input debouncing, recent searches persistence, and filter switching.
-- **`LyricsViewModelTest`**: Synchronization with audio position, user manual scroll pause, and auto-scroll resumption.
-- **`EqualizerViewModelTest`**: Preset selection, bass boost, virtualizer, and custom frequency band level adjustments.
 
 ---
 
