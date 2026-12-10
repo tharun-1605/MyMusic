@@ -1,21 +1,37 @@
 package com.tharun.mymusic.core.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode as AnimRepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,7 +53,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -45,44 +60,49 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.tharun.mymusic.core.theme.AccentCyan
+import com.tharun.mymusic.core.theme.AccentGreen
 import com.tharun.mymusic.core.theme.AccentPrimary
-import com.tharun.mymusic.core.theme.CharcoalCard
-import com.tharun.mymusic.core.theme.CharcoalSurface
+import com.tharun.mymusic.core.theme.AccentSecondary
 import com.tharun.mymusic.core.theme.PrimaryGradient
-import com.tharun.mymusic.core.theme.TextMutedDark
-import com.tharun.mymusic.core.theme.TextPrimaryDark
-import com.tharun.mymusic.core.theme.TextSecondaryDark
 import com.tharun.mymusic.core.util.TimeUtils
 import com.tharun.mymusic.domain.model.AudioSourceProvider
 import com.tharun.mymusic.domain.model.Song
+import kotlin.math.roundToInt
 
-private val SongRowShape = RoundedCornerShape(12.dp)
-private val MiniPlayerShape = RoundedCornerShape(16.dp)
-private val MiniArtShape = RoundedCornerShape(10.dp)
+private val SongRowShape = RoundedCornerShape(8.dp)
+private val MiniPlayerShape = RoundedCornerShape(8.dp)
+private val MiniArtShape = RoundedCornerShape(6.dp)
 private val BadgeShape = RoundedCornerShape(4.dp)
-private val PlaceholderGradient = Brush.linearGradient(listOf(Color(0xFF2A2A38), Color(0xFF16161F)))
+private val PlaceholderGradient = Brush.linearGradient(listOf(Color(0xFF282828), Color(0xFF181818)))
 private val PlayingRowBackground = AccentPrimary.copy(alpha = 0.08f)
-private val YouTubeBadgeBg = Color(0xFFFF0000).copy(alpha = 0.18f)
-private val YouTubeBadgeText = Color(0xFFFF4D4D)
-private val SampleBadgeBg = AccentCyan.copy(alpha = 0.15f)
+private val PlayingRowBorder = Color.Transparent
+private val YouTubeBadgeBg = Color(0xFFFF0000).copy(alpha = 0.16f)
+private val YouTubeBadgeText = Color(0xFFFF5252)
+private val SampleBadgeBg = AccentCyan.copy(alpha = 0.16f)
+private val LocalBadgeBg = AccentGreen.copy(alpha = 0.16f)
 
 @Composable
 fun AlbumArt(
@@ -132,6 +152,59 @@ fun AlbumArt(
 }
 
 @Composable
+fun AnimatedPlayingBars(
+    modifier: Modifier = Modifier,
+    barColor: Color = AccentPrimary,
+    isAnimating: Boolean = true
+) {
+    val transition = rememberInfiniteTransition(label = "playing_bars")
+    val bar1 by transition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(420, easing = FastOutSlowInEasing),
+            repeatMode = AnimRepeatMode.Reverse
+        ),
+        label = "bar1"
+    )
+    val bar2 by transition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 0.2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(320, easing = FastOutSlowInEasing),
+            repeatMode = AnimRepeatMode.Reverse
+        ),
+        label = "bar2"
+    )
+    val bar3 by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.95f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(490, easing = FastOutSlowInEasing),
+            repeatMode = AnimRepeatMode.Reverse
+        ),
+        label = "bar3"
+    )
+
+    val heights = if (isAnimating) listOf(bar1, bar2, bar3) else listOf(0.4f, 0.7f, 0.5f)
+    Row(
+        modifier = modifier.height(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        heights.forEach { fraction ->
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .fillMaxHeight(fraction)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(barColor)
+            )
+        }
+    }
+}
+
+@Composable
 fun SongItemRow(
     song: Song,
     isPlaying: Boolean,
@@ -139,13 +212,27 @@ fun SongItemRow(
     onFavoriteToggle: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val heartScale by animateFloatAsState(
+        targetValue = if (song.isFavorite) 1.15f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "heart_scale"
+    )
+
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(SongRowShape)
-            .then(if (isPlaying) Modifier.background(PlayingRowBackground) else Modifier)
+            .then(
+                if (isPlaying) {
+                    Modifier
+                        .background(PlayingRowBackground)
+                        .border(1.dp, PlayingRowBorder, SongRowShape)
+                } else {
+                    Modifier
+                }
+            )
             .clickable(onClick = onSongClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box {
@@ -155,15 +242,10 @@ fun SongItemRow(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(SongRowShape)
-                        .background(Color.Black.copy(alpha = 0.45f)),
+                        .background(Color.Black.copy(alpha = 0.52f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = "Now Playing",
-                        tint = AccentPrimary,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    AnimatedPlayingBars(barColor = AccentPrimary, isAnimating = true)
                 }
             }
         }
@@ -180,34 +262,30 @@ fun SongItemRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(3.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (song.provider == AudioSourceProvider.YOUTUBE_METADATA) {
-                    Text(
-                        text = "YouTube",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = YouTubeBadgeText,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 9.sp
-                        ),
-                        modifier = Modifier
-                            .padding(end = 6.dp)
-                            .background(YouTubeBadgeBg, BadgeShape)
-                            .padding(horizontal = 4.dp, vertical = 1.dp)
-                    )
-                } else if (song.provider == AudioSourceProvider.SAMPLE) {
-                    Text(
-                        text = "Licensed",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = AccentCyan,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 9.sp
-                        ),
-                        modifier = Modifier
-                            .padding(end = 6.dp)
-                            .background(SampleBadgeBg, BadgeShape)
-                            .padding(horizontal = 4.dp, vertical = 1.dp)
-                    )
+                when (song.provider) {
+                    AudioSourceProvider.YOUTUBE_METADATA -> {
+                        ProviderBadge(
+                            text = "YouTube",
+                            textColor = YouTubeBadgeText,
+                            backgroundColor = YouTubeBadgeBg
+                        )
+                    }
+                    AudioSourceProvider.SAMPLE -> {
+                        ProviderBadge(
+                            text = "Licensed",
+                            textColor = AccentCyan,
+                            backgroundColor = SampleBadgeBg
+                        )
+                    }
+                    AudioSourceProvider.LOCAL -> {
+                        ProviderBadge(
+                            text = "Local",
+                            textColor = AccentGreen,
+                            backgroundColor = LocalBadgeBg
+                        )
+                    }
                 }
 
                 Text(
@@ -240,7 +318,9 @@ fun SongItemRow(
                     imageVector = if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                     contentDescription = "Favorite",
                     tint = if (song.isFavorite) AccentPrimary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier
+                        .size(20.dp)
+                        .scale(heartScale)
                 )
             }
         }
@@ -248,32 +328,82 @@ fun SongItemRow(
 }
 
 @Composable
+private fun ProviderBadge(
+    text: String,
+    textColor: Color,
+    backgroundColor: Color
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall.copy(
+            color = textColor,
+            fontWeight = FontWeight.Bold,
+            fontSize = 9.sp
+        ),
+        modifier = Modifier
+            .padding(end = 6.dp)
+            .background(backgroundColor, BadgeShape)
+            .padding(horizontal = 5.dp, vertical = 1.5.dp)
+    )
+}
+
+@Composable
 fun GlowingPlayButton(
     isPlaying: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 64.dp
+    size: Dp = 64.dp,
+    isBuffering: Boolean = false,
+    containerColor: Color? = null,
+    iconColor: Color = Color.Black
 ) {
+    val scale by animateFloatAsState(
+        targetValue = if (isPlaying) 1.03f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "play_btn_scale"
+    )
+    val bgModifier = if (containerColor != null) {
+        Modifier.background(containerColor)
+    } else {
+        Modifier.background(PrimaryGradient)
+    }
     Box(
         modifier = modifier
             .size(size)
+            .scale(scale)
             .shadow(
-                elevation = 16.dp,
+                elevation = if (isPlaying) 14.dp else 8.dp,
                 shape = CircleShape,
-                spotColor = AccentPrimary,
-                ambientColor = AccentPrimary
+                spotColor = containerColor ?: AccentPrimary,
+                ambientColor = containerColor ?: AccentPrimary
             )
             .clip(CircleShape)
-            .background(PrimaryGradient)
+            .then(bgModifier)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-            contentDescription = if (isPlaying) "Pause" else "Play",
-            tint = Color.White,
-            modifier = Modifier.size(size * 0.55f)
-        )
+        if (isBuffering) {
+            CircularProgressIndicator(
+                color = iconColor.copy(alpha = 0.85f),
+                strokeWidth = 2.5.dp,
+                modifier = Modifier.size(size * 0.78f)
+            )
+        }
+        AnimatedContent(
+            targetState = isPlaying,
+            transitionSpec = {
+                (scaleIn(tween(150)) + fadeIn(tween(150))) togetherWith
+                    (scaleOut(tween(120)) + fadeOut(tween(120)))
+            },
+            label = "play_pause_icon"
+        ) { playing ->
+            Icon(
+                imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                contentDescription = if (playing) "Pause" else "Play",
+                tint = iconColor,
+                modifier = Modifier.size(size * 0.52f)
+            )
+        }
     }
 }
 
@@ -285,37 +415,72 @@ fun MiniPlayer(
     onPlayPauseClick: () -> Unit,
     onNextClick: () -> Unit,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isBuffering: Boolean = false,
+    onPreviousClick: (() -> Unit)? = null
 ) {
     if (song == null) return
+
+    var dragOffsetX by remember(song.id) { mutableFloatStateOf(0f) }
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp)
+            .offset { IntOffset(dragOffsetX.roundToInt(), 0) }
+            .pointerInput(song.id, onPreviousClick) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        when {
+                            dragOffsetX < -90f -> onNextClick()
+                            dragOffsetX > 90f -> onPreviousClick?.invoke()
+                        }
+                        dragOffsetX = 0f
+                    },
+                    onDragCancel = { dragOffsetX = 0f },
+                    onHorizontalDrag = { _, dragAmount ->
+                        dragOffsetX = (dragOffsetX + dragAmount).coerceIn(-160f, 160f)
+                    }
+                )
+            }
             .clip(MiniPlayerShape)
             .clickable(onClick = onClick),
+        shape = MiniPlayerShape,
         color = MaterialTheme.colorScheme.surfaceVariant,
-        tonalElevation = 4.dp,
-        shadowElevation = 4.dp
+        tonalElevation = 6.dp,
+        shadowElevation = 8.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            progressContent()
-
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AlbumArt(uri = song.artworkUri, size = 44.dp, shape = MiniArtShape)
+                Box {
+                    AlbumArt(uri = song.artworkUri, size = 40.dp, shape = MiniArtShape)
+                    if (isPlaying) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(MiniArtShape)
+                                .background(Color.Black.copy(alpha = 0.35f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AnimatedPlayingBars(barColor = AccentPrimary, isAnimating = true)
+                        }
+                    }
+                }
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = song.title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -330,23 +495,37 @@ fun MiniPlayer(
                     )
                 }
 
-                IconButton(onClick = onPlayPauseClick, modifier = Modifier.size(40.dp)) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = AccentPrimary,
-                        modifier = Modifier.size(28.dp)
-                    )
+                Box(contentAlignment = Alignment.Center) {
+                    if (isBuffering) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.onSurface,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                    IconButton(onClick = onPlayPauseClick, modifier = Modifier.size(38.dp)) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
                 }
 
-                IconButton(onClick = onNextClick, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = onNextClick, modifier = Modifier.size(36.dp)) {
                     Icon(
                         imageVector = Icons.Default.SkipNext,
                         contentDescription = "Next",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(24.dp)
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
+            }
+
+            // Spotify-style thin progress indicator pinned at bottom edge of mini-player
+            Box(modifier = Modifier.padding(horizontal = 8.dp)) {
+                progressContent()
             }
         }
     }
@@ -357,18 +536,30 @@ fun MiniPlayerProgressBar(
     progressMs: Long,
     durationMs: Long
 ) {
-    val progressFraction = if (durationMs > 0) {
+    val targetFraction = if (durationMs > 0) {
         (progressMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
-    LinearProgressIndicator(
-        progress = { progressFraction },
+    val progressFraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = tween(durationMillis = 250),
+        label = "mini_progress"
+    )
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(2.5.dp),
-        color = AccentPrimary,
-        trackColor = Color.Transparent
-    )
+            .height(2.5.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f))
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(progressFraction)
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.onSurface)
+        )
+    }
 }
 
 @Composable

@@ -14,11 +14,11 @@ import androidx.core.view.WindowCompat
 
 private val DarkColorScheme = darkColorScheme(
     primary = AccentPrimary,
-    onPrimary = Color.White,
+    onPrimary = Color.Black,
     primaryContainer = AccentTertiary,
     onPrimaryContainer = Color.White,
     secondary = AccentSecondary,
-    onSecondary = Color.White,
+    onSecondary = Color.Black,
     secondaryContainer = CharcoalSurfaceVariant,
     onSecondaryContainer = TextPrimaryDark,
     background = CharcoalDark,
@@ -33,10 +33,10 @@ private val DarkColorScheme = darkColorScheme(
 private val LightColorScheme = lightColorScheme(
     primary = AccentPrimary,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFD9E2),
-    onPrimaryContainer = Color(0xFF3F0015),
+    primaryContainer = Color(0xFFD2F5DE),
+    onPrimaryContainer = Color(0xFF062912),
     secondary = AccentSecondary,
-    onSecondary = Color.White,
+    onSecondary = Color.Black,
     secondaryContainer = LightSurfaceVariant,
     onSecondaryContainer = TextPrimaryLight,
     background = LightBackground,

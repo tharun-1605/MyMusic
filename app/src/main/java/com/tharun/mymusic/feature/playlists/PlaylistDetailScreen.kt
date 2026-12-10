@@ -48,6 +48,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,7 +65,8 @@ import com.tharun.mymusic.core.ui.SongItemRow
 fun PlaylistDetailScreen(
     viewModel: PlaylistDetailViewModel,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    currentPlayingSongId: String? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val playlist = state.playlist
@@ -202,75 +205,103 @@ fun PlaylistDetailScreen(
                     }
                 }
 
-                // Playlist Hero Section
+                // Playlist Hero Section (Spotify-style gradient header + left metadata + green circle Play)
                 item {
+                    val bgColor = MaterialTheme.colorScheme.background
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 12.dp),
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        AccentPrimary.copy(alpha = 0.22f),
+                                        bgColor
+                                    )
+                                )
+                            )
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        AlbumArt(
-                            uri = playlist.artworkUri,
-                            size = 180.dp,
-                            shape = RoundedCornerShape(20.dp)
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Text(
-                            text = playlist.name,
-                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
-                        if (!playlist.description.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = playlist.description,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                ),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                        Box(
+                            modifier = Modifier
+                                .shadow(16.dp, RoundedCornerShape(10.dp), spotColor = Color.Black)
+                        ) {
+                            AlbumArt(
+                                uri = playlist.artworkUri,
+                                size = 196.dp,
+                                shape = RoundedCornerShape(10.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "${state.songs.size} tracks",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                color = AccentCyan
-                            )
-                        )
-
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        // Play & Shuffle Buttons
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Button(
-                                onClick = { viewModel.playAll() },
-                                colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary),
-                                shape = RoundedCornerShape(24.dp),
-                                modifier = Modifier.weight(1f).padding(end = 8.dp)
-                            ) {
-                                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Play All")
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = playlist.name,
+                                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
+                            if (!playlist.description.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = playlist.description,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
 
-                            OutlinedButton(
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "${state.songs.size} tracks",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Shuffle icon + Spotify Green circular Play button
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(
                                 onClick = { viewModel.shuffleAll() },
-                                shape = RoundedCornerShape(24.dp),
-                                modifier = Modifier.weight(1f).padding(start = 8.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
-                                Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Shuffle")
+                                Icon(
+                                    imageVector = Icons.Default.Shuffle,
+                                    contentDescription = "Shuffle",
+                                    tint = AccentPrimary,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            Surface(
+                                shape = CircleShape,
+                                color = AccentPrimary,
+                                shadowElevation = 6.dp,
+                                onClick = { viewModel.playAll() },
+                                modifier = Modifier.size(54.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.PlayArrow,
+                                        contentDescription = "Play All",
+                                        tint = Color.Black,
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -298,7 +329,7 @@ fun PlaylistDetailScreen(
                         ) {
                             SongItemRow(
                                 song = song,
-                                isPlaying = false,
+                                isPlaying = song.id == currentPlayingSongId,
                                 onSongClick = { viewModel.playSong(song) },
                                 onFavoriteToggle = { viewModel.toggleFavorite(song) },
                                 modifier = Modifier.weight(1f)

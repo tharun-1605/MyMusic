@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -22,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -61,7 +63,8 @@ import kotlinx.coroutines.flow.map
 
 private data class MiniPlayerHeaderState(
     val song: Song? = null,
-    val isPlaying: Boolean = false
+    val isPlaying: Boolean = false,
+    val isBuffering: Boolean = false
 )
 
 private data class MiniPlayerProgressState(
@@ -79,11 +82,12 @@ fun MainAppScaffold(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    val hasActiveSong by remember(playerViewModel) {
+    val currentPlayingSongId by remember(playerViewModel) {
         playerViewModel.playbackState
-            .map { it.currentSong != null }
+            .map { it.currentSong?.id }
             .distinctUntilChanged()
-    }.collectAsState(initial = false)
+    }.collectAsState(initial = null)
+    val hasActiveSong = currentPlayingSongId != null
 
     val isTopLevelDestination = remember(currentRoute) {
         Screen.bottomNavItems.any { it.route == currentRoute }
@@ -100,9 +104,13 @@ fun MainAppScaffold(
                 )
 
                 if (isTopLevelDestination) {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                    )
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 4.dp
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.98f),
+                        tonalElevation = 0.dp
                     ) {
                         Screen.bottomNavItems.forEach { screen ->
                             val selected = currentRoute == screen.route
@@ -126,9 +134,11 @@ fun MainAppScaffold(
                                 },
                                 label = { Text(screen.title) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = AccentPrimary,
-                                    selectedTextColor = AccentPrimary,
-                                    indicatorColor = AccentPrimary.copy(alpha = 0.12f)
+                                    selectedIconColor = MaterialTheme.colorScheme.onBackground,
+                                    selectedTextColor = MaterialTheme.colorScheme.onBackground,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    indicatorColor = Color.Transparent
                                 )
                             )
                         }
@@ -167,13 +177,17 @@ fun MainAppScaffold(
                     },
                     onSettingsClick = {
                         navController.navigate(Screen.Settings.route)
-                    }
+                    },
+                    currentPlayingSongId = currentPlayingSongId
                 )
             }
 
             composable(Screen.Search.route) {
                 val searchViewModel: SearchViewModel = hiltViewModel()
-                SearchScreen(viewModel = searchViewModel)
+                SearchScreen(
+                    viewModel = searchViewModel,
+                    currentPlayingSongId = currentPlayingSongId
+                )
             }
 
             composable(Screen.Library.route) {
@@ -182,7 +196,8 @@ fun MainAppScaffold(
                     viewModel = libraryViewModel,
                     onPlaylistClick = { playlistId ->
                         navController.navigate(Screen.PlaylistDetail.createRoute(playlistId))
-                    }
+                    },
+                    currentPlayingSongId = currentPlayingSongId
                 )
             }
 
@@ -243,7 +258,8 @@ fun MainAppScaffold(
                 val playlistDetailViewModel: PlaylistDetailViewModel = hiltViewModel()
                 PlaylistDetailScreen(
                     viewModel = playlistDetailViewModel,
-                    onBackClick = { navController.popBackStack() }
+                    onBackClick = { navController.popBackStack() },
+                    currentPlayingSongId = currentPlayingSongId
                 )
             }
         }
@@ -263,13 +279,20 @@ private fun MiniPlayerBar(
     ) {
         val headerState by remember(playerViewModel) {
             playerViewModel.playbackState
-                .map { MiniPlayerHeaderState(song = it.currentSong, isPlaying = it.isPlaying) }
+                .map {
+                    MiniPlayerHeaderState(
+                        song = it.currentSong,
+                        isPlaying = it.isPlaying,
+                        isBuffering = it.isBuffering
+                    )
+                }
                 .distinctUntilChanged()
         }.collectAsState(initial = MiniPlayerHeaderState())
 
         MiniPlayer(
             song = headerState.song,
             isPlaying = headerState.isPlaying,
+            isBuffering = headerState.isBuffering,
             progressContent = {
                 val progress by remember(playerViewModel) {
                     playerViewModel.playbackState
@@ -284,6 +307,7 @@ private fun MiniPlayerBar(
             },
             onPlayPauseClick = { playerViewModel.togglePlayPause() },
             onNextClick = { playerViewModel.next() },
+            onPreviousClick = { playerViewModel.previous() },
             onClick = onClick
         )
     }

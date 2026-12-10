@@ -1,6 +1,9 @@
 package com.tharun.mymusic.feature.lyrics
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -21,14 +24,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,17 +38,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tharun.mymusic.core.theme.AccentCyan
 import com.tharun.mymusic.core.theme.AccentPrimary
+import com.tharun.mymusic.core.theme.AccentTertiary
 import com.tharun.mymusic.core.ui.AlbumArt
 import com.tharun.mymusic.core.ui.EmptyStateView
 
@@ -77,10 +79,20 @@ fun LyricsScreen(
         }
     }
 
+    val lyricsBackdrop = remember {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF1A5A42),
+                Color(0xFF123F2E),
+                Color(0xFF0C2A1F)
+            )
+        )
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(lyricsBackdrop)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Header
@@ -94,26 +106,29 @@ fun LyricsScreen(
                     Icon(
                         imageVector = Icons.Default.ArrowBack,
                         contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onBackground
+                        tint = Color.White
                     )
                 }
 
                 Spacer(modifier = Modifier.width(8.dp))
 
                 state.song?.let { song ->
-                    AlbumArt(uri = song.artworkUri, size = 40.dp)
+                    AlbumArt(uri = song.artworkUri, size = 40.dp, shape = RoundedCornerShape(6.dp))
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = song.title,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = song.artist,
                             style = MaterialTheme.typography.bodySmall.copy(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = Color.White.copy(alpha = 0.72f)
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -148,31 +163,43 @@ fun LyricsScreen(
                             contentType = { _, _ -> "lyric_line" }
                         ) { index, line ->
                             val isActive = index == state.activeLineIndex
+                            val lineColor by animateColorAsState(
+                                targetValue = if (isActive) {
+                                    Color.White
+                                } else {
+                                    Color.White.copy(alpha = 0.52f)
+                                },
+                                animationSpec = tween(durationMillis = 220),
+                                label = "lyric_color"
+                            )
+                            val lineFontSizeSp by animateFloatAsState(
+                                targetValue = if (isActive) 24f else 19f,
+                                animationSpec = tween(durationMillis = 220),
+                                label = "lyric_size"
+                            )
 
                             Text(
                                 text = line.text,
-                                style = if (isActive) {
-                                    MaterialTheme.typography.headlineMedium.copy(
-                                        color = AccentCyan,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 24.sp,
-                                        lineHeight = 32.sp
-                                    )
-                                } else {
-                                    MaterialTheme.typography.titleLarge.copy(
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 18.sp,
-                                        lineHeight = 26.sp
-                                    )
-                                },
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    color = lineColor,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = lineFontSizeSp.sp,
+                                    lineHeight = (lineFontSizeSp + 8f).sp
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .then(
+                                        if (isActive) {
+                                            Modifier.background(Color.White.copy(alpha = 0.10f))
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
                                     .clickable {
                                         viewModel.seekToLine(line.timestampMs)
                                     }
-                                    .padding(vertical = 4.dp)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }
                     }
@@ -189,7 +216,8 @@ fun LyricsScreen(
                                 text = state.lyrics?.plainText.orEmpty(),
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     lineHeight = 28.sp,
-                                    color = MaterialTheme.colorScheme.onBackground
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Medium
                                 )
                             )
                         }
@@ -209,7 +237,7 @@ fun LyricsScreen(
         ) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = AccentPrimary,
+                color = Color.White,
                 shadowElevation = 8.dp,
                 onClick = { viewModel.resumeAutoScroll() }
             ) {
@@ -220,14 +248,14 @@ fun LyricsScreen(
                     Icon(
                         imageVector = Icons.Default.Sync,
                         contentDescription = "Sync",
-                        tint = Color.White,
+                        tint = Color.Black,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Sync with audio",
                         style = MaterialTheme.typography.labelLarge.copy(
-                            color = Color.White,
+                            color = Color.Black,
                             fontWeight = FontWeight.Bold
                         )
                     )

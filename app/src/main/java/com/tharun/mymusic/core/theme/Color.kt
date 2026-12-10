@@ -3,22 +3,22 @@ package com.tharun.mymusic.core.theme
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-// Premium Dark Theme Colors
-val CharcoalDark = Color(0xFF0A0A0D)
-val CharcoalSurface = Color(0xFF131318)
-val CharcoalSurfaceVariant = Color(0xFF1C1C24)
-val CharcoalCard = Color(0xFF17171F)
-val CharcoalBorder = Color(0xFF262633)
+// Spotify-inspired Dark Theme Colors
+val CharcoalDark = Color(0xFF121212)
+val CharcoalSurface = Color(0xFF181818)
+val CharcoalSurfaceVariant = Color(0xFF282828)
+val CharcoalCard = Color(0xFF242424)
+val CharcoalBorder = Color(0xFF333333)
 
-val AccentPrimary = Color(0xFFFF3B5C)
-val AccentSecondary = Color(0xFFFF6B8B)
-val AccentTertiary = Color(0xFF7928CA)
-val AccentCyan = Color(0xFF00E5FF)
-val AccentGreen = Color(0xFF10B981)
+val AccentPrimary = Color(0xFF1DB954)      // Spotify Green
+val AccentSecondary = Color(0xFF1ED760)    // Spotify Bright Green
+val AccentTertiary = Color(0xFF14833B)     // Deep Spotify Green
+val AccentCyan = Color(0xFF2EBD85)         // Emerald Accent
+val AccentGreen = Color(0xFF1DB954)
 
-val TextPrimaryDark = Color(0xFFF5F5F7)
-val TextSecondaryDark = Color(0xFFA1A1AA)
-val TextMutedDark = Color(0xFF71717A)
+val TextPrimaryDark = Color(0xFFFFFFFF)
+val TextSecondaryDark = Color(0xFFB3B3B3)
+val TextMutedDark = Color(0xFF7F7F7F)
 
 // Light Theme Colors (Optional Setting)
 val LightBackground = Color(0xFFF8F9FA)
@@ -33,16 +33,16 @@ val TextMutedLight = Color(0xFFA1A1AA)
 
 // Brand Gradients
 val PrimaryGradient = Brush.horizontalGradient(
-    colors = listOf(AccentPrimary, Color(0xFFFF6584), AccentTertiary)
+    colors = listOf(AccentPrimary, AccentSecondary)
 )
 
 val GlowGradient = Brush.radialGradient(
-    colors = listOf(AccentPrimary.copy(alpha = 0.35f), Color.Transparent)
+    colors = listOf(AccentPrimary.copy(alpha = 0.30f), Color.Transparent)
 )
 
 val GlassSurfaceGradient = Brush.verticalGradient(
     colors = listOf(
-        Color(0xFF252533).copy(alpha = 0.7f),
-        Color(0xFF171720).copy(alpha = 0.85f)
+        Color(0xFF2A2A2A).copy(alpha = 0.92f),
+        Color(0xFF181818).copy(alpha = 0.96f)
     )
 )

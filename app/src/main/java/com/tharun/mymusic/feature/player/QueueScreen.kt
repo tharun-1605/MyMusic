@@ -1,8 +1,10 @@
 package com.tharun.mymusic.feature.player
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,12 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tharun.mymusic.core.theme.AccentPrimary
 import com.tharun.mymusic.core.ui.AlbumArt
+import com.tharun.mymusic.core.ui.AnimatedPlayingBars
 import com.tharun.mymusic.core.ui.EmptyStateView
 import com.tharun.mymusic.domain.model.Song
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -49,7 +48,8 @@ import kotlinx.coroutines.flow.map
 
 private data class QueueUiState(
     val queue: List<Song> = emptyList(),
-    val currentQueueIndex: Int = -1
+    val currentQueueIndex: Int = -1,
+    val isPlaying: Boolean = false
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,11 +61,11 @@ fun QueueScreen(
 ) {
     val state by remember(viewModel) {
         viewModel.playbackState
-            .map { QueueUiState(it.queue, it.currentQueueIndex) }
+            .map { QueueUiState(it.queue, it.currentQueueIndex, it.isPlaying) }
             .distinctUntilChanged()
     }.collectAsState(
         initial = viewModel.playbackState.value.let {
-            QueueUiState(it.queue, it.currentQueueIndex)
+            QueueUiState(it.queue, it.currentQueueIndex, it.isPlaying)
         }
     )
     val queue = state.queue
@@ -136,9 +136,11 @@ fun QueueScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable { viewModel.playQueue(queue, index) },
-                        color = if (isCurrentTrack) AccentPrimary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isCurrentTrack) AccentPrimary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
+                        border = if (isCurrentTrack) BorderStroke(1.dp, AccentPrimary.copy(alpha = 0.3f)) else null
                     ) {
                         Row(
                             modifier = Modifier
@@ -146,14 +148,25 @@ fun QueueScreen(
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "${index + 1}",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    color = if (isCurrentTrack) AccentPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = if (isCurrentTrack) FontWeight.Bold else FontWeight.Normal
-                                ),
-                                modifier = Modifier.width(28.dp)
-                            )
+                            Box(
+                                modifier = Modifier.width(28.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                if (isCurrentTrack) {
+                                    AnimatedPlayingBars(
+                                        barColor = AccentPrimary,
+                                        isAnimating = state.isPlaying
+                                    )
+                                } else {
+                                    Text(
+                                        text = "${index + 1}",
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontWeight = FontWeight.Normal
+                                        )
+                                    )
+                                }
+                            }
 
                             AlbumArt(uri = song.artworkUri, size = 44.dp)
 

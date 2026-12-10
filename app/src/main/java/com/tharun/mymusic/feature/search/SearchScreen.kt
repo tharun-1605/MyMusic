@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -40,14 +41,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,7 +62,8 @@ import com.tharun.mymusic.domain.model.Song
 @Composable
 fun SearchScreen(
     viewModel: SearchViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    currentPlayingSongId: String? = null
 ) {
     val query by viewModel.searchQuery.collectAsState()
     val filter by viewModel.selectedFilter.collectAsState()
@@ -78,16 +78,29 @@ fun SearchScreen(
     ) {
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Search Input Field
+        Text(
+            text = "Search",
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Spotify-style high-contrast Search Input Field
         OutlinedTextField(
             value = query,
             onValueChange = { viewModel.onQueryChange(it) },
-            placeholder = { Text("Search songs, artists, classical & YouTube...") },
+            placeholder = {
+                Text(
+                    text = "What do you want to listen to?",
+                    color = Color(0xFF535353),
+                    fontWeight = FontWeight.Medium
+                )
+            },
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Default.Search,
                     contentDescription = "Search",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = Color(0xFF121212)
                 )
             },
             trailingIcon = {
@@ -96,16 +109,19 @@ fun SearchScreen(
                         Icon(
                             imageVector = Icons.Default.Clear,
                             contentDescription = "Clear",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = Color(0xFF121212)
                         )
                     }
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(8.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = Color.White,
+                focusedTextColor = Color(0xFF121212),
+                unfocusedTextColor = Color(0xFF121212),
+                cursorColor = AccentPrimary,
                 focusedBorderColor = AccentPrimary,
                 unfocusedBorderColor = Color.Transparent
             ),
@@ -131,10 +147,16 @@ fun SearchScreen(
                 FilterChip(
                     selected = isSelected,
                     onClick = { viewModel.onFilterChange(f) },
-                    label = { Text(label) },
+                    label = {
+                        Text(
+                            text = label,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    },
+                    shape = CircleShape,
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = AccentPrimary,
-                        selectedLabelColor = Color.White
+                        selectedLabelColor = Color.Black
                     )
                 )
             }
@@ -144,27 +166,42 @@ fun SearchScreen(
 
         when (val s = resultState) {
             is UiState.Idle -> {
-                // Show Recent Searches
-                if (recentSearches.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Recent Searches",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                        TextButton(onClick = { viewModel.clearSearchHistory() }) {
-                            Text("Clear", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
+                val browseCategories = remember {
+                    listOf(
+                        "Pop" to Color(0xFFE8115B),
+                        "Chill" to Color(0xFF1E3264),
+                        "Workout" to Color(0xFF0D73EC),
+                        "Classical" to Color(0xFF8D67AB),
+                        "Lo-Fi" to Color(0xFF148A08),
+                        "Electronic" to Color(0xFFE13300)
+                    )
+                }
 
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 120.dp)
+                ) {
+                    if (recentSearches.isNotEmpty()) {
+                        item(key = "recent_header") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Recent Searches",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                )
+                                TextButton(onClick = { viewModel.clearSearchHistory() }) {
+                                    Text("Clear", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+
                         items(
-                            items = recentSearches,
+                            items = recentSearches.take(5),
                             key = { "recent_query_$it" },
                             contentType = { "recent_query" }
                         ) { recentQuery ->
@@ -202,11 +239,57 @@ fun SearchScreen(
                             }
                         }
                     }
-                } else {
-                    EmptyStateView(
-                        message = "Search millions of tracks or discover new music",
-                        modifier = Modifier.fillMaxSize()
-                    )
+
+                    item(key = "browse_header") {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Browse all",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+
+                    items(
+                        items = browseCategories.chunked(2),
+                        key = { pair -> "browse_${pair.first().first}" }
+                    ) { pair ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            pair.forEach { (title, cardColor) ->
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(92.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(cardColor)
+                                        .clickable { viewModel.onSearchSubmit(title) }
+                                        .padding(14.dp)
+                                ) {
+                                    Text(
+                                        text = title,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        modifier = Modifier.align(Alignment.TopStart)
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.MusicNote,
+                                        contentDescription = null,
+                                        tint = Color.White.copy(alpha = 0.25f),
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .align(Alignment.BottomEnd)
+                                            .rotate(18f)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
             is UiState.Loading -> {
@@ -251,7 +334,7 @@ fun SearchScreen(
                         ) { song ->
                             SongItemRow(
                                 song = song,
-                                isPlaying = false,
+                                isPlaying = song.id == currentPlayingSongId,
                                 onSongClick = {
                                     viewModel.playSong(song)
                                 },

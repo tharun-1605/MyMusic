@@ -2,6 +2,7 @@ package com.tharun.mymusic.feature.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -69,7 +71,8 @@ import com.tharun.mymusic.core.ui.SongItemRow
 fun LibraryScreen(
     viewModel: LibraryViewModel,
     onPlaylistClick: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    currentPlayingSongId: String? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
@@ -172,41 +175,41 @@ fun LibraryScreen(
                 }
             }
 
-            // Tabs
+            // Spotify-style horizontal pill filters
             val tabs = LibraryTab.entries
-            TabRow(
-                selectedTabIndex = state.selectedTab.ordinal,
-                containerColor = Color.Transparent,
-                contentColor = AccentPrimary,
-                indicator = { tabPositions ->
-                    TabRowDefaults.SecondaryIndicator(
-                        Modifier.tabIndicatorOffset(tabPositions[state.selectedTab.ordinal]),
-                        color = AccentPrimary
-                    )
-                }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 tabs.forEach { tab ->
+                    val isSelected = state.selectedTab == tab
                     val title = when (tab) {
                         LibraryTab.SONGS -> "Songs"
                         LibraryTab.PLAYLISTS -> "Playlists"
                         LibraryTab.FAVORITES -> "Favorites"
                         LibraryTab.ARTISTS -> "Artists"
                     }
-                    Tab(
-                        selected = state.selectedTab == tab,
-                        onClick = { viewModel.selectTab(tab) },
-                        text = {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = if (state.selectedTab == tab) FontWeight.Bold else FontWeight.Medium
-                                ),
-                                color = if (state.selectedTab == tab) AccentPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isSelected) AccentPrimary else MaterialTheme.colorScheme.surfaceVariant,
+                        onClick = { viewModel.selectTab(tab) }
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) Color.Black else MaterialTheme.colorScheme.onBackground
+                            ),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
                 }
             }
+
+            Spacer(modifier = Modifier.height(4.dp))
 
             // Tab Content
             val songsListState = rememberLazyListState()
@@ -240,7 +243,7 @@ fun LibraryScreen(
                             ) { song ->
                                 SongItemRow(
                                     song = song,
-                                    isPlaying = false,
+                                    isPlaying = song.id == currentPlayingSongId,
                                     onSongClick = { viewModel.playSong(song, state.songs) },
                                     onFavoriteToggle = { viewModel.toggleFavorite(song) },
                                     modifier = Modifier.padding(horizontal = 12.dp)
@@ -324,7 +327,7 @@ fun LibraryScreen(
                             ) { song ->
                                 SongItemRow(
                                     song = song,
-                                    isPlaying = false,
+                                    isPlaying = song.id == currentPlayingSongId,
                                     onSongClick = { viewModel.playSong(song, state.favoriteSongs) },
                                     onFavoriteToggle = { viewModel.toggleFavorite(song) },
                                     modifier = Modifier.padding(horizontal = 12.dp)
@@ -412,25 +415,33 @@ fun PlayAllHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "$songCount Songs",
+            text = "$songCount tracks",
             style = MaterialTheme.typography.bodyMedium.copy(
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Medium
             )
         )
 
-        Button(
+        Surface(
+            shape = CircleShape,
+            color = AccentPrimary,
+            shadowElevation = 4.dp,
             onClick = onPlayAll,
-            colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary),
-            shape = RoundedCornerShape(20.dp)
+            modifier = Modifier.size(44.dp)
         ) {
-            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Play All")
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = "Play All",
+                    tint = Color.Black,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
         }
     }
 }
