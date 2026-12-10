@@ -1,30 +1,47 @@
 package com.tharun.mymusic.navigation
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -37,6 +54,7 @@ import androidx.navigation.navArgument
 import com.tharun.mymusic.core.theme.AccentPrimary
 import com.tharun.mymusic.core.ui.MiniPlayer
 import com.tharun.mymusic.core.ui.MiniPlayerProgressBar
+import com.tharun.mymusic.core.ui.liquidGlass
 import com.tharun.mymusic.data.repository.PlaylistRepositoryImpl
 import com.tharun.mymusic.data.repository.SongRepositoryImpl
 import com.tharun.mymusic.domain.model.Song
@@ -104,43 +122,80 @@ fun MainAppScaffold(
                 )
 
                 if (isTopLevelDestination) {
-                    HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
-                    )
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.98f),
-                        tonalElevation = 0.dp
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .shadow(
+                                elevation = 12.dp,
+                                shape = RoundedCornerShape(24.dp),
+                                spotColor = Color.Black.copy(alpha = 0.6f)
+                            )
+                            .liquidGlass(shape = RoundedCornerShape(24.dp), isChrome = true)
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Screen.bottomNavItems.forEach { screen ->
                             val selected = currentRoute == screen.route
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = {
-                                    if (currentRoute != screen.route) {
-                                        navController.navigate(screen.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
+                            val iconScale by animateFloatAsState(
+                                targetValue = if (selected) 1.12f else 1f,
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                label = "nav_icon_scale"
+                            )
+                            val interactionSource = remember { MutableInteractionSource() }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .then(
+                                        if (selected) {
+                                            Modifier.background(AccentPrimary.copy(alpha = 0.14f))
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                    .clickable(
+                                        interactionSource = interactionSource,
+                                        indication = null
+                                    ) {
+                                        if (currentRoute != screen.route) {
+                                            navController.navigate(screen.route) {
+                                                popUpTo(navController.graph.findStartDestination().id) {
+                                                    saveState = true
+                                                }
+                                                launchSingleTop = true
+                                                restoreState = true
                                             }
-                                            launchSingleTop = true
-                                            restoreState = true
                                         }
                                     }
-                                },
-                                icon = {
-                                    screen.icon?.let {
-                                        Icon(imageVector = it, contentDescription = screen.title)
-                                    }
-                                },
-                                label = { Text(screen.title) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.onBackground,
-                                    selectedTextColor = MaterialTheme.colorScheme.onBackground,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    indicatorColor = Color.Transparent
+                                    .padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                screen.icon?.let {
+                                    Icon(
+                                        imageVector = it,
+                                        contentDescription = screen.title,
+                                        tint = if (selected) AccentPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .graphicsLayer {
+                                                scaleX = iconScale
+                                                scaleY = iconScale
+                                            }
+                                    )
+                                }
+                                Text(
+                                    text = screen.title,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 11.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
+                                    maxLines = 1
                                 )
-                            )
+                            }
                         }
                     }
                 }
@@ -150,10 +205,19 @@ fun MainAppScaffold(
         NavHost(
             navController = navController,
             startDestination = Screen.Splash.route,
-            enterTransition = { fadeIn(animationSpec = tween(180)) },
-            exitTransition = { fadeOut(animationSpec = tween(180)) },
-            popEnterTransition = { fadeIn(animationSpec = tween(180)) },
-            popExitTransition = { fadeOut(animationSpec = tween(180)) },
+            enterTransition = {
+                fadeIn(animationSpec = tween(180, easing = FastOutSlowInEasing)) +
+                    scaleIn(initialScale = 0.985f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+            },
+            exitTransition = {
+                fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing))
+            },
+            popEnterTransition = {
+                fadeIn(animationSpec = tween(180, easing = FastOutSlowInEasing))
+            },
+            popExitTransition = {
+                fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing))
+            },
             modifier = Modifier.padding(innerPadding)
         ) {
             composable(Screen.Splash.route) {
@@ -209,7 +273,20 @@ fun MainAppScaffold(
                 )
             }
 
-            composable(Screen.NowPlaying.route) {
+            composable(
+                route = Screen.NowPlaying.route,
+                enterTransition = {
+                    slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it / 2 } +
+                        fadeIn(tween(220))
+                },
+                exitTransition = {
+                    fadeOut(tween(150))
+                },
+                popExitTransition = {
+                    slideOutVertically(tween(240, easing = FastOutSlowInEasing)) { it / 2 } +
+                        fadeOut(tween(180))
+                }
+            ) {
                 NowPlayingScreen(
                     viewModel = playerViewModel,
                     onBackClick = { navController.popBackStack() },
@@ -225,7 +302,15 @@ fun MainAppScaffold(
                 )
             }
 
-            composable(Screen.Queue.route) {
+            composable(
+                route = Screen.Queue.route,
+                enterTransition = {
+                    slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 5 } + fadeIn(tween(180))
+                },
+                popExitTransition = {
+                    slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 5 } + fadeOut(tween(160))
+                }
+            ) {
                 QueueScreen(
                     viewModel = playerViewModel,
                     onBackClick = { navController.popBackStack() }
@@ -234,7 +319,13 @@ fun MainAppScaffold(
 
             composable(
                 route = Screen.Lyrics.route,
-                arguments = listOf(navArgument("songId") { type = NavType.StringType })
+                arguments = listOf(navArgument("songId") { type = NavType.StringType }),
+                enterTransition = {
+                    slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it / 4 } + fadeIn(tween(200))
+                },
+                popExitTransition = {
+                    slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { it / 4 } + fadeOut(tween(160))
+                }
             ) {
                 val lyricsViewModel: LyricsViewModel = hiltViewModel()
                 LyricsScreen(
@@ -243,7 +334,15 @@ fun MainAppScaffold(
                 )
             }
 
-            composable(Screen.Equalizer.route) {
+            composable(
+                route = Screen.Equalizer.route,
+                enterTransition = {
+                    slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 5 } + fadeIn(tween(180))
+                },
+                popExitTransition = {
+                    slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 5 } + fadeOut(tween(160))
+                }
+            ) {
                 val equalizerViewModel: EqualizerViewModel = hiltViewModel()
                 EqualizerScreen(
                     viewModel = equalizerViewModel,
@@ -253,7 +352,13 @@ fun MainAppScaffold(
 
             composable(
                 route = Screen.PlaylistDetail.route,
-                arguments = listOf(navArgument("playlistId") { type = NavType.LongType })
+                arguments = listOf(navArgument("playlistId") { type = NavType.LongType }),
+                enterTransition = {
+                    slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 5 } + fadeIn(tween(180))
+                },
+                popExitTransition = {
+                    slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 5 } + fadeOut(tween(160))
+                }
             ) {
                 val playlistDetailViewModel: PlaylistDetailViewModel = hiltViewModel()
                 PlaylistDetailScreen(

@@ -3,6 +3,7 @@ package com.tharun.mymusic.feature.equalizer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,6 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tharun.mymusic.core.theme.AccentCyan
 import com.tharun.mymusic.core.theme.AccentPrimary
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropDark
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropLight
+import com.tharun.mymusic.core.theme.LocalIsDarkTheme
+import com.tharun.mymusic.core.ui.liquidGlass
 import com.tharun.mymusic.domain.model.EqualizerPreset
 import java.util.Locale
 
@@ -56,10 +61,13 @@ fun EqualizerScreen(
     val config = state.config
     val scrollState = rememberScrollState()
 
+    val isDark = LocalIsDarkTheme.current
+    val backdrop = if (isDark) LiquidAmbientBackdropDark else LiquidAmbientBackdropLight
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(backdrop)
             .padding(16.dp)
             .verticalScroll(scrollState)
     ) {
@@ -96,11 +104,11 @@ fun EqualizerScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Device note
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier.fillMaxWidth()
+        // Device note (Liquid Glass banner)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .liquidGlass(shape = RoundedCornerShape(14.dp))
         ) {
             Row(
                 modifier = Modifier.padding(12.dp),
@@ -166,10 +174,10 @@ fun EqualizerScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Card(
-                modifier = Modifier.weight(1f),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                shape = RoundedCornerShape(16.dp)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .liquidGlass(shape = RoundedCornerShape(16.dp))
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
@@ -191,10 +199,10 @@ fun EqualizerScreen(
                 }
             }
 
-            Card(
-                modifier = Modifier.weight(1f),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                shape = RoundedCornerShape(16.dp)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .liquidGlass(shape = RoundedCornerShape(16.dp))
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
@@ -226,10 +234,10 @@ fun EqualizerScreen(
         )
         Spacer(modifier = Modifier.height(12.dp))
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = RoundedCornerShape(16.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .liquidGlass(shape = RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 state.bands.forEach { band ->

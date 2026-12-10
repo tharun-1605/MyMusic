@@ -58,10 +58,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,9 +71,15 @@ import com.tharun.mymusic.core.theme.AccentCyan
 import com.tharun.mymusic.core.theme.AccentGreen
 import com.tharun.mymusic.core.theme.AccentPrimary
 import com.tharun.mymusic.core.theme.AccentTertiary
+import com.tharun.mymusic.core.theme.GlowGradient
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropDark
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropLight
+import com.tharun.mymusic.core.theme.LocalIsDarkTheme
 import com.tharun.mymusic.core.ui.AlbumArt
 import com.tharun.mymusic.core.ui.EmptyStateView
 import com.tharun.mymusic.core.ui.GlowingPlayButton
+import com.tharun.mymusic.core.ui.liquidBounceClickable
+import com.tharun.mymusic.core.ui.liquidGlass
 import com.tharun.mymusic.core.util.TimeUtils
 import com.tharun.mymusic.domain.model.AudioSourceProvider
 import com.tharun.mymusic.domain.model.PlaybackState
@@ -151,19 +157,11 @@ fun NowPlayingScreen(
         return
     }
 
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val ambientBackdrop = remember(backgroundColor) {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFF1E3A2B),
-                Color(0xFF16241C),
-                backgroundColor
-            )
-        )
-    }
+    val isDark = LocalIsDarkTheme.current
+    val backdrop = if (isDark) LiquidAmbientBackdropDark else LiquidAmbientBackdropLight
 
     val artworkScale by animateFloatAsState(
-        targetValue = if (state.isPlaying) 1.0f else 0.93f,
+        targetValue = if (state.isPlaying) 1.0f else 0.94f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessLow
@@ -180,33 +178,49 @@ fun NowPlayingScreen(
     }
 
     var verticalDragOffset by remember { mutableFloatStateOf(0f) }
+    val animatedDragY by animateFloatAsState(
+        targetValue = verticalDragOffset,
+        animationSpec = spring(stiffness = Spring.StiffnessHigh),
+        label = "drag_dismiss_y"
+    )
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(backgroundColor)
-            .background(ambientBackdrop)
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onDragEnd = {
-                        if (verticalDragOffset > 140f) {
-                            onBackClick()
-                        }
-                        verticalDragOffset = 0f
-                    },
-                    onDragCancel = { verticalDragOffset = 0f },
-                    onVerticalDrag = { _, dragAmount ->
-                        if (dragAmount > 0f || verticalDragOffset > 0f) {
-                            verticalDragOffset = (verticalDragOffset + dragAmount).coerceAtLeast(0f)
-                        }
-                    }
-                )
-            }
-            .padding(horizontal = 24.dp)
-            .padding(top = 12.dp, bottom = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+            .background(backdrop)
     ) {
+        Box(
+            modifier = Modifier
+                .size(340.dp)
+                .align(Alignment.TopCenter)
+                .background(GlowGradient)
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { translationY = animatedDragY * 0.45f }
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = {
+                            if (verticalDragOffset > 140f) {
+                                onBackClick()
+                            }
+                            verticalDragOffset = 0f
+                        },
+                        onDragCancel = { verticalDragOffset = 0f },
+                        onVerticalDrag = { _, dragAmount ->
+                            if (dragAmount > 0f || verticalDragOffset > 0f) {
+                                verticalDragOffset = (verticalDragOffset + dragAmount).coerceAtLeast(0f)
+                            }
+                        }
+                    )
+                }
+                .padding(horizontal = 24.dp)
+                .padding(top = 12.dp, bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
         // Drag handle pill + Top Header
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -214,10 +228,10 @@ fun NowPlayingScreen(
         ) {
             Box(
                 modifier = Modifier
-                    .width(40.dp)
+                    .width(42.dp)
                     .height(4.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(
@@ -225,12 +239,16 @@ fun NowPlayingScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBackClick) {
+                Box(
+                    modifier = Modifier
+                        .liquidGlass(shape = CircleShape)
+                        .liquidBounceClickable(pressedScale = 0.9f, onClick = onBackClick)
+                ) {
                     Icon(
                         imageVector = Icons.Default.KeyboardArrowDown,
                         contentDescription = "Collapse",
                         tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.padding(8.dp).size(24.dp)
                     )
                 }
 
@@ -253,16 +271,16 @@ fun NowPlayingScreen(
                     )
                 }
 
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                    onClick = onEqualizerClick
+                Box(
+                    modifier = Modifier
+                        .liquidGlass(shape = CircleShape)
+                        .liquidBounceClickable(pressedScale = 0.9f, onClick = onEqualizerClick)
                 ) {
                     Icon(
                         imageVector = Icons.Default.GraphicEq,
                         contentDescription = "Equalizer",
                         tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(10.dp).size(20.dp)
+                        modifier = Modifier.padding(9.dp).size(20.dp)
                     )
                 }
             }
@@ -270,19 +288,23 @@ fun NowPlayingScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Large Center Artwork with subtle Spotify rounding and double-tap ±10s seek
+        // Large Center Artwork with liquid glass rim, GPU scale, and double-tap ±10s seek
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.86f)
                 .aspectRatio(1f)
-                .scale(artworkScale)
+                .graphicsLayer {
+                    scaleX = artworkScale
+                    scaleY = artworkScale
+                }
                 .shadow(
-                    elevation = if (state.isPlaying) 20.dp else 10.dp,
-                    shape = RoundedCornerShape(12.dp),
-                    spotColor = Color.Black,
+                    elevation = if (state.isPlaying) 22.dp else 10.dp,
+                    shape = RoundedCornerShape(18.dp),
+                    spotColor = AccentPrimary.copy(alpha = 0.35f),
                     ambientColor = Color.Black
                 )
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(18.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
                 .pointerInput(song.id) {
                     detectTapGestures(
                         onDoubleTap = { offset ->
@@ -308,7 +330,8 @@ fun NowPlayingScreen(
             AlbumArt(
                 uri = song.artworkUri,
                 modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(12.dp)
+                size = 320.dp,
+                shape = RoundedCornerShape(18.dp)
             )
 
             androidx.compose.animation.AnimatedVisibility(
@@ -493,20 +516,24 @@ fun NowPlayingScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Spotify-style Lyrics Card + Queue Pill
+        // Liquid Glass Lyrics Card + Queue Pill
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xFF194B38),
-                modifier = Modifier.weight(1.35f),
-                onClick = { onLyricsClick(song.id) }
+            Box(
+                modifier = Modifier
+                    .weight(1.35f)
+                    .liquidGlass(shape = RoundedCornerShape(16.dp), isActive = true)
+                    .liquidBounceClickable(pressedScale = 0.96f) {
+                        onLyricsClick(song.id)
+                    }
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -514,14 +541,14 @@ fun NowPlayingScreen(
                         Icon(
                             imageVector = Icons.Default.Subtitles,
                             contentDescription = "Lyrics",
-                            tint = Color.White,
+                            tint = AccentCyan,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Lyrics",
                             style = MaterialTheme.typography.labelLarge.copy(
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onBackground,
                                 fontWeight = FontWeight.Bold
                             )
                         )
@@ -529,7 +556,7 @@ fun NowPlayingScreen(
                     Text(
                         text = "OPEN",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = Color.White.copy(alpha = 0.75f),
+                            color = AccentPrimary,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp
                         )
@@ -537,14 +564,16 @@ fun NowPlayingScreen(
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.weight(1f),
-                onClick = onQueueClick
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .liquidGlass(shape = RoundedCornerShape(16.dp))
+                    .liquidBounceClickable(pressedScale = 0.96f, onClick = onQueueClick)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -561,6 +590,7 @@ fun NowPlayingScreen(
                     )
                 }
             }
+        }
         }
     }
 }

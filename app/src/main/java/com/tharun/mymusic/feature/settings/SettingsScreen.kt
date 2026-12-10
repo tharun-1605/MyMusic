@@ -68,7 +68,11 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.tharun.mymusic.core.theme.AccentCyan
 import com.tharun.mymusic.core.theme.AccentPrimary
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropDark
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropLight
+import com.tharun.mymusic.core.theme.LocalIsDarkTheme
 import com.tharun.mymusic.core.theme.ThemeMode
+import com.tharun.mymusic.core.ui.liquidGlass
 
 @Composable
 fun SettingsScreen(
@@ -140,10 +144,13 @@ fun SettingsScreen(
         )
     }
 
+    val isDark = LocalIsDarkTheme.current
+    val backdrop = if (isDark) LiquidAmbientBackdropDark else LiquidAmbientBackdropLight
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(backdrop)
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -161,9 +168,11 @@ fun SettingsScreen(
             item {
                 SettingsSectionHeader("YouTube Account & Taste")
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlass(shape = RoundedCornerShape(18.dp)),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         val account = state.youtubeAccount
@@ -305,9 +314,11 @@ fun SettingsScreen(
             item {
                 SettingsSectionHeader("Appearance & Theme")
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlass(shape = RoundedCornerShape(18.dp)),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         ThemeOptionRow(
@@ -342,9 +353,11 @@ fun SettingsScreen(
             item {
                 SettingsSectionHeader("Audio & Playback")
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlass(shape = RoundedCornerShape(18.dp)),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent)
                 ) {
                     SettingsNavigationRow(
                         title = "Equalizer & Effects",
@@ -360,9 +373,11 @@ fun SettingsScreen(
             item {
                 SettingsSectionHeader("Music Discovery API")
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlass(shape = RoundedCornerShape(18.dp)),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         val keyStatus = when {
@@ -389,9 +404,11 @@ fun SettingsScreen(
             item {
                 SettingsSectionHeader("Storage & Cache")
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlass(shape = RoundedCornerShape(18.dp)),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         SettingsActionRow(
@@ -426,9 +443,11 @@ fun SettingsScreen(
             item {
                 SettingsSectionHeader("About & Compliance")
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlass(shape = RoundedCornerShape(18.dp)),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {

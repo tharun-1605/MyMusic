@@ -39,9 +39,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tharun.mymusic.core.theme.AccentPrimary
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropDark
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropLight
+import com.tharun.mymusic.core.theme.LocalIsDarkTheme
 import com.tharun.mymusic.core.ui.AlbumArt
 import com.tharun.mymusic.core.ui.AnimatedPlayingBars
 import com.tharun.mymusic.core.ui.EmptyStateView
+import com.tharun.mymusic.core.ui.liquidBounceClickable
+import com.tharun.mymusic.core.ui.liquidGlass
 import com.tharun.mymusic.domain.model.Song
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -71,10 +76,13 @@ fun QueueScreen(
     val queue = state.queue
     val currentIndex = state.currentQueueIndex
 
+    val isDark = LocalIsDarkTheme.current
+    val backdrop = if (isDark) LiquidAmbientBackdropDark else LiquidAmbientBackdropLight
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(backdrop)
             .padding(16.dp)
     ) {
         // Top Header
@@ -132,15 +140,14 @@ fun QueueScreen(
                 ) { index, song ->
                     val isCurrentTrack = index == currentIndex
 
-                    Surface(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { viewModel.playQueue(queue, index) },
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isCurrentTrack) AccentPrimary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
-                        border = if (isCurrentTrack) BorderStroke(1.dp, AccentPrimary.copy(alpha = 0.3f)) else null
+                            .liquidGlass(shape = RoundedCornerShape(14.dp), isActive = isCurrentTrack)
+                            .liquidBounceClickable(pressedScale = 0.98f) {
+                                viewModel.playQueue(queue, index)
+                            }
                     ) {
                         Row(
                             modifier = Modifier

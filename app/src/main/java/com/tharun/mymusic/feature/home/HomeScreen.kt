@@ -47,10 +47,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tharun.mymusic.core.theme.AccentPrimary
-import com.tharun.mymusic.core.theme.AccentTertiary
+import com.tharun.mymusic.core.theme.GlowGradient
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropDark
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropLight
+import com.tharun.mymusic.core.theme.LocalIsDarkTheme
 import com.tharun.mymusic.core.ui.AlbumArt
 import com.tharun.mymusic.core.ui.ErrorStateView
 import com.tharun.mymusic.core.ui.SongItemRow
+import com.tharun.mymusic.core.ui.liquidBounceClickable
+import com.tharun.mymusic.core.ui.liquidGlass
 import com.tharun.mymusic.domain.model.Playlist
 
 @Composable
@@ -63,25 +68,20 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     var selectedHomeFilter by remember { mutableStateOf("All") }
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val topGlow = remember(backgroundColor) {
-        Brush.verticalGradient(
-            colors = listOf(
-                AccentPrimary.copy(alpha = 0.14f),
-                AccentTertiary.copy(alpha = 0.06f),
-                backgroundColor
-            ),
-            startY = 0f,
-            endY = 480f
-        )
-    }
+    val isDark = LocalIsDarkTheme.current
+    val backdrop = if (isDark) LiquidAmbientBackdropDark else LiquidAmbientBackdropLight
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(backgroundColor)
-            .background(topGlow)
+            .background(backdrop)
     ) {
+        Box(
+            modifier = Modifier
+                .size(280.dp)
+                .align(Alignment.TopEnd)
+                .background(GlowGradient)
+        )
         when (val s = state) {
             is HomeUiState.Loading -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -138,10 +138,20 @@ fun HomeScreen(
 
                                     listOf("All", "Music", "Playlists").forEach { chip ->
                                         val isSelected = selectedHomeFilter == chip
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = if (isSelected) AccentPrimary else MaterialTheme.colorScheme.surfaceVariant,
-                                            onClick = { selectedHomeFilter = chip }
+                                        Box(
+                                            modifier = Modifier
+                                                .then(
+                                                    if (isSelected) {
+                                                        Modifier
+                                                            .clip(CircleShape)
+                                                            .background(AccentPrimary)
+                                                    } else {
+                                                        Modifier.liquidGlass(shape = CircleShape)
+                                                    }
+                                                )
+                                                .liquidBounceClickable(pressedScale = 0.94f) {
+                                                    selectedHomeFilter = chip
+                                                }
                                         ) {
                                             Text(
                                                 text = chip,
@@ -155,16 +165,16 @@ fun HomeScreen(
                                     }
                                 }
 
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                    onClick = onSettingsClick
+                                Box(
+                                    modifier = Modifier
+                                        .liquidGlass(shape = CircleShape)
+                                        .liquidBounceClickable(pressedScale = 0.92f, onClick = onSettingsClick)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Settings,
                                         contentDescription = "Settings",
                                         tint = MaterialTheme.colorScheme.onBackground,
-                                        modifier = Modifier.padding(8.dp).size(20.dp)
+                                        modifier = Modifier.padding(9.dp).size(20.dp)
                                     )
                                 }
                             }
@@ -267,14 +277,17 @@ fun HomeScreen(
                                         val isPlaying = song.id == currentPlayingSongId
                                         Column(
                                             modifier = Modifier
-                                                .width(134.dp)
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .clickable { viewModel.playSong(song, data.recentlyPlayed) }
+                                                .width(138.dp)
+                                                .liquidGlass(shape = RoundedCornerShape(12.dp))
+                                                .liquidBounceClickable(pressedScale = 0.96f) {
+                                                    viewModel.playSong(song, data.recentlyPlayed)
+                                                }
+                                                .padding(8.dp)
                                         ) {
                                             AlbumArt(
                                                 uri = song.artworkUri,
-                                                size = 134.dp,
-                                                shape = RoundedCornerShape(6.dp)
+                                                size = 122.dp,
+                                                shape = RoundedCornerShape(8.dp)
                                             )
                                             Spacer(modifier = Modifier.height(8.dp))
                                             Text(
@@ -385,16 +398,15 @@ private fun QuickAccessTile(
 ) {
     Row(
         modifier = modifier
-            .height(56.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick),
+            .height(58.dp)
+            .liquidGlass(shape = RoundedCornerShape(10.dp))
+            .liquidBounceClickable(pressedScale = 0.96f, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AlbumArt(
             uri = artworkUri,
-            size = 56.dp,
-            shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp)
+            size = 58.dp,
+            shape = RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp)
         )
         Spacer(modifier = Modifier.width(10.dp))
         Text(
@@ -419,21 +431,22 @@ fun FeaturedPlaylistCard(
 ) {
     Column(
         modifier = modifier
-            .width(156.dp)
-            .clip(FeaturedCardShape)
-            .clickable(onClick = onClick)
+            .width(164.dp)
+            .liquidGlass(shape = RoundedCornerShape(14.dp))
+            .liquidBounceClickable(pressedScale = 0.96f, onClick = onClick)
+            .padding(10.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(156.dp)
-                .clip(FeaturedArtShape)
+                .height(144.dp)
+                .clip(RoundedCornerShape(10.dp))
         ) {
             AlbumArt(
                 uri = playlist.artworkUri,
-                size = 156.dp,
+                size = 144.dp,
                 modifier = Modifier.fillMaxSize(),
-                shape = FeaturedArtShape
+                shape = RoundedCornerShape(10.dp)
             )
 
             Box(

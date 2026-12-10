@@ -44,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +55,8 @@ import com.tharun.mymusic.core.theme.AccentPrimary
 import com.tharun.mymusic.core.theme.AccentTertiary
 import com.tharun.mymusic.core.ui.AlbumArt
 import com.tharun.mymusic.core.ui.EmptyStateView
+import com.tharun.mymusic.core.ui.liquidBounceClickable
+import com.tharun.mymusic.core.ui.liquidGlass
 
 @Composable
 fun LyricsScreen(
@@ -167,31 +171,36 @@ fun LyricsScreen(
                                 targetValue = if (isActive) {
                                     Color.White
                                 } else {
-                                    Color.White.copy(alpha = 0.52f)
+                                    Color.White.copy(alpha = 0.50f)
                                 },
-                                animationSpec = tween(durationMillis = 220),
+                                animationSpec = tween(durationMillis = 200),
                                 label = "lyric_color"
                             )
-                            val lineFontSizeSp by animateFloatAsState(
-                                targetValue = if (isActive) 24f else 19f,
-                                animationSpec = tween(durationMillis = 220),
-                                label = "lyric_size"
+                            val lineScale by animateFloatAsState(
+                                targetValue = if (isActive) 1.06f else 0.96f,
+                                animationSpec = tween(durationMillis = 200),
+                                label = "lyric_scale"
                             )
 
                             Text(
                                 text = line.text,
-                                style = MaterialTheme.typography.headlineMedium.copy(
+                                style = MaterialTheme.typography.titleLarge.copy(
                                     color = lineColor,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = lineFontSizeSp.sp,
-                                    lineHeight = (lineFontSizeSp + 8f).sp
+                                    fontSize = 21.sp,
+                                    lineHeight = 29.sp
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .graphicsLayer {
+                                        scaleX = lineScale
+                                        scaleY = lineScale
+                                        transformOrigin = TransformOrigin(0f, 0.5f)
+                                    }
+                                    .clip(RoundedCornerShape(12.dp))
                                     .then(
                                         if (isActive) {
-                                            Modifier.background(Color.White.copy(alpha = 0.10f))
+                                            Modifier.background(Color.White.copy(alpha = 0.12f))
                                         } else {
                                             Modifier
                                         }
@@ -199,7 +208,7 @@ fun LyricsScreen(
                                     .clickable {
                                         viewModel.seekToLine(line.timestampMs)
                                     }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .padding(horizontal = 12.dp, vertical = 7.dp)
                             )
                         }
                     }

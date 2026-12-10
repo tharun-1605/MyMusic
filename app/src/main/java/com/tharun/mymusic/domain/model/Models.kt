@@ -1,5 +1,8 @@
 package com.tharun.mymusic.domain.model
 
+import androidx.compose.runtime.Immutable
+
+@Immutable
 data class Song(
     val id: String,
     val title: String,
@@ -21,6 +24,7 @@ enum class AudioSourceProvider {
     YOUTUBE_METADATA
 }
 
+@Immutable
 data class Album(
     val id: String,
     val title: String,
@@ -29,6 +33,7 @@ data class Album(
     val songCount: Int = 0
 )
 
+@Immutable
 data class Artist(
     val id: String,
     val name: String,
@@ -36,6 +41,7 @@ data class Artist(
     val trackCount: Int = 0
 )
 
+@Immutable
 data class Playlist(
     val id: Long = 0L,
     val name: String,
@@ -45,6 +51,7 @@ data class Playlist(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+@Immutable
 data class Lyrics(
     val songId: String,
     val plainText: String? = null,
@@ -52,6 +59,7 @@ data class Lyrics(
     val isSynced: Boolean = lines.isNotEmpty()
 )
 
+@Immutable
 data class LyricsLine(
     val timestampMs: Long,
     val text: String
@@ -63,6 +71,7 @@ enum class RepeatMode {
     ONE
 }
 
+@Immutable
 data class PlaybackState(
     val currentSong: Song? = null,
     val isPlaying: Boolean = false,
@@ -86,6 +95,7 @@ enum class EqualizerPreset {
     CUSTOM
 }
 
+@Immutable
 data class EqualizerBand(
     val index: Int,
     val centerFreqHz: Int,
@@ -94,6 +104,7 @@ data class EqualizerBand(
     val maxDb: Float
 )
 
+@Immutable
 data class EqualizerConfig(
     val isEnabled: Boolean = false,
     val preset: EqualizerPreset = EqualizerPreset.NORMAL,
@@ -102,6 +113,7 @@ data class EqualizerConfig(
     val bandLevels: Map<Int, Int> = emptyMap()
 )
 
+@Immutable
 data class SearchResult(
     val songs: List<Song> = emptyList(),
     val artists: List<Artist> = emptyList(),
@@ -109,6 +121,7 @@ data class SearchResult(
     val query: String = ""
 )
 
+@Immutable
 data class YouTubeAccount(
     val isLinked: Boolean = false,
     val accountName: String = "",

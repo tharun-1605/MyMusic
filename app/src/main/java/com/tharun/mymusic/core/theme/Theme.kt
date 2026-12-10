@@ -6,9 +6,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
@@ -48,6 +49,8 @@ private val LightColorScheme = lightColorScheme(
     outline = LightBorder
 )
 
+val LocalIsDarkTheme = staticCompositionLocalOf { true }
+
 enum class ThemeMode {
     SYSTEM,
     DARK,
@@ -69,12 +72,9 @@ fun MyMusicTheme(
 
     val view = LocalView.current
     if (!view.isInEditMode) {
-        val backgroundArgb = colorScheme.background.toArgb()
-        DisposableEffect(darkTheme, backgroundArgb) {
+        DisposableEffect(darkTheme) {
             val window = (view.context as? Activity)?.window
             if (window != null) {
-                window.statusBarColor = backgroundArgb
-                window.navigationBarColor = backgroundArgb
                 val insetsController = WindowCompat.getInsetsController(window, view)
                 insetsController.isAppearanceLightStatusBars = !darkTheme
                 insetsController.isAppearanceLightNavigationBars = !darkTheme
@@ -83,10 +83,12 @@ fun MyMusicTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        shapes = Shapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalIsDarkTheme provides darkTheme) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            shapes = Shapes,
+            content = content
+        )
+    }
 }

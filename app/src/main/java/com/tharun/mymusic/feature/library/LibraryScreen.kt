@@ -1,5 +1,10 @@
 package com.tharun.mymusic.feature.library
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -63,9 +68,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tharun.mymusic.core.theme.AccentCyan
 import com.tharun.mymusic.core.theme.AccentPrimary
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropDark
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropLight
+import com.tharun.mymusic.core.theme.LocalIsDarkTheme
 import com.tharun.mymusic.core.ui.AlbumArt
 import com.tharun.mymusic.core.ui.EmptyStateView
 import com.tharun.mymusic.core.ui.SongItemRow
+import com.tharun.mymusic.core.ui.liquidBounceClickable
+import com.tharun.mymusic.core.ui.liquidGlass
 
 @Composable
 fun LibraryScreen(
@@ -133,10 +143,13 @@ fun LibraryScreen(
         )
     }
 
+    val isDark = LocalIsDarkTheme.current
+    val backdrop = if (isDark) LiquidAmbientBackdropDark else LiquidAmbientBackdropLight
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(backdrop)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Header
@@ -175,7 +188,7 @@ fun LibraryScreen(
                 }
             }
 
-            // Spotify-style horizontal pill filters
+            // Liquid Glass horizontal pill filters
             val tabs = LibraryTab.entries
             Row(
                 modifier = Modifier
@@ -192,10 +205,20 @@ fun LibraryScreen(
                         LibraryTab.FAVORITES -> "Favorites"
                         LibraryTab.ARTISTS -> "Artists"
                     }
-                    Surface(
-                        shape = CircleShape,
-                        color = if (isSelected) AccentPrimary else MaterialTheme.colorScheme.surfaceVariant,
-                        onClick = { viewModel.selectTab(tab) }
+                    Box(
+                        modifier = Modifier
+                            .then(
+                                if (isSelected) {
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(AccentPrimary)
+                                } else {
+                                    Modifier.liquidGlass(shape = CircleShape)
+                                }
+                            )
+                            .liquidBounceClickable(pressedScale = 0.94f) {
+                                viewModel.selectTab(tab)
+                            }
                     ) {
                         Text(
                             text = title,
@@ -211,13 +234,19 @@ fun LibraryScreen(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Tab Content
+            // Tab Content with smooth crossfade
             val songsListState = rememberLazyListState()
             val playlistsListState = rememberLazyListState()
             val favoritesListState = rememberLazyListState()
             val artistsListState = rememberLazyListState()
 
-            when (state.selectedTab) {
+            AnimatedContent(
+                targetState = state.selectedTab,
+                transitionSpec = { fadeIn(tween(170)) togetherWith fadeOut(tween(130)) },
+                label = "library_tab_content",
+                modifier = Modifier.weight(1f)
+            ) { currentTab ->
+                when (currentTab) {
                 LibraryTab.SONGS -> {
                     if (state.songs.isEmpty()) {
                         EmptyStateView(
@@ -272,10 +301,11 @@ fun LibraryScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 6.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                        .clickable { onPlaylistClick(playlist.id) }
+                                        .padding(vertical = 5.dp)
+                                        .liquidGlass(shape = RoundedCornerShape(14.dp))
+                                        .liquidBounceClickable(pressedScale = 0.97f) {
+                                            onPlaylistClick(playlist.id)
+                                        }
                                         .padding(12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -357,8 +387,7 @@ fun LibraryScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(vertical = 4.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .liquidGlass(shape = RoundedCornerShape(14.dp))
                                         .padding(12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -394,6 +423,7 @@ fun LibraryScreen(
                         }
                     }
                 }
+            }
             }
         }
 

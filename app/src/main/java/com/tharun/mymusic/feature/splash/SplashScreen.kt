@@ -24,15 +24,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tharun.mymusic.core.theme.AccentCyan
 import com.tharun.mymusic.core.theme.AccentPrimary
+import com.tharun.mymusic.core.theme.GlowGradient
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropDark
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropLight
+import com.tharun.mymusic.core.theme.LocalIsDarkTheme
 import com.tharun.mymusic.core.theme.PrimaryGradient
+import com.tharun.mymusic.core.ui.liquidGlass
 import com.tharun.mymusic.data.repository.PlaylistRepositoryImpl
 import com.tharun.mymusic.data.repository.SongRepositoryImpl
 import kotlinx.coroutines.async
@@ -66,31 +71,49 @@ fun SplashScreen(
         onNavigateToHome()
     }
 
+    val isDark = LocalIsDarkTheme.current
+    val backdrop = if (isDark) LiquidAmbientBackdropDark else LiquidAmbientBackdropLight
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(backdrop),
         contentAlignment = Alignment.Center
     ) {
+        Box(
+            modifier = Modifier
+                .size(280.dp)
+                .background(GlowGradient)
+        )
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(100.dp)
-                    .scale(scale.value)
-                    .shadow(elevation = 32.dp, shape = CircleShape, spotColor = AccentPrimary)
-                    .clip(CircleShape)
-                    .background(PrimaryGradient),
+                    .size(124.dp)
+                    .graphicsLayer {
+                        scaleX = scale.value
+                        scaleY = scale.value
+                    }
+                    .liquidGlass(shape = CircleShape, isChrome = true),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.MusicNote,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(56.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(92.dp)
+                        .shadow(elevation = 24.dp, shape = CircleShape, spotColor = AccentPrimary)
+                        .clip(CircleShape)
+                        .background(PrimaryGradient),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MusicNote,
+                        contentDescription = null,
+                        tint = Color.Black,
+                        modifier = Modifier.size(50.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -99,7 +122,7 @@ fun SplashScreen(
                 text = "MyMusic",
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onBackground,
                     letterSpacing = 1.sp
                 )
             )

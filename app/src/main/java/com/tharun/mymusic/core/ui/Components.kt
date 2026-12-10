@@ -16,12 +16,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -65,19 +64,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -86,23 +88,82 @@ import com.tharun.mymusic.core.theme.AccentCyan
 import com.tharun.mymusic.core.theme.AccentGreen
 import com.tharun.mymusic.core.theme.AccentPrimary
 import com.tharun.mymusic.core.theme.AccentSecondary
+import com.tharun.mymusic.core.theme.LiquidGlassActiveBorder
+import com.tharun.mymusic.core.theme.LiquidGlassActiveFill
+import com.tharun.mymusic.core.theme.LiquidGlassBorderDark
+import com.tharun.mymusic.core.theme.LiquidGlassBorderLight
+import com.tharun.mymusic.core.theme.LiquidGlassChromeFillDark
+import com.tharun.mymusic.core.theme.LiquidGlassChromeFillLight
+import com.tharun.mymusic.core.theme.LiquidGlassFillDark
+import com.tharun.mymusic.core.theme.LiquidGlassFillLight
+import com.tharun.mymusic.core.theme.LocalIsDarkTheme
 import com.tharun.mymusic.core.theme.PrimaryGradient
 import com.tharun.mymusic.core.util.TimeUtils
 import com.tharun.mymusic.domain.model.AudioSourceProvider
 import com.tharun.mymusic.domain.model.Song
-import kotlin.math.roundToInt
 
-private val SongRowShape = RoundedCornerShape(8.dp)
-private val MiniPlayerShape = RoundedCornerShape(8.dp)
-private val MiniArtShape = RoundedCornerShape(6.dp)
-private val BadgeShape = RoundedCornerShape(4.dp)
-private val PlaceholderGradient = Brush.linearGradient(listOf(Color(0xFF282828), Color(0xFF181818)))
-private val PlayingRowBackground = AccentPrimary.copy(alpha = 0.08f)
-private val PlayingRowBorder = Color.Transparent
-private val YouTubeBadgeBg = Color(0xFFFF0000).copy(alpha = 0.16f)
-private val YouTubeBadgeText = Color(0xFFFF5252)
+private val SongRowShape = RoundedCornerShape(14.dp)
+private val MiniPlayerShape = RoundedCornerShape(20.dp)
+private val MiniArtShape = RoundedCornerShape(10.dp)
+private val BadgeShape = RoundedCornerShape(6.dp)
+private val PlaceholderGradient = Brush.linearGradient(listOf(Color(0xFF232933), Color(0xFF14171D)))
+private val YouTubeBadgeBg = Color(0xFFFF3B30).copy(alpha = 0.16f)
+private val YouTubeBadgeText = Color(0xFFFF6961)
 private val SampleBadgeBg = AccentCyan.copy(alpha = 0.16f)
 private val LocalBadgeBg = AccentGreen.copy(alpha = 0.16f)
+
+@Composable
+fun Modifier.liquidGlass(
+    shape: Shape = RoundedCornerShape(16.dp),
+    isActive: Boolean = false,
+    isChrome: Boolean = false
+): Modifier {
+    val isDark = LocalIsDarkTheme.current
+    val fillBrush = when {
+        isActive -> LiquidGlassActiveFill
+        isChrome && isDark -> LiquidGlassChromeFillDark
+        isChrome && !isDark -> LiquidGlassChromeFillLight
+        isDark -> LiquidGlassFillDark
+        else -> LiquidGlassFillLight
+    }
+    val borderBrush = when {
+        isActive -> LiquidGlassActiveBorder
+        isDark -> LiquidGlassBorderDark
+        else -> LiquidGlassBorderLight
+    }
+    return this
+        .clip(shape)
+        .background(fillBrush, shape)
+        .border(1.dp, borderBrush, shape)
+}
+
+fun Modifier.liquidBounceClickable(
+    pressedScale: Float = 0.965f,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+): Modifier = composed {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "liquid_bounce_scale"
+    )
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            enabled = enabled,
+            onClick = onClick
+        )
+}
 
 @Composable
 fun AlbumArt(
@@ -112,6 +173,7 @@ fun AlbumArt(
     shape: RoundedCornerShape = SongRowShape
 ) {
     val context = LocalContext.current
+    val targetPx = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(64)
     val surfaceColor = MaterialTheme.colorScheme.surfaceVariant
     Box(
         modifier = modifier
@@ -121,10 +183,11 @@ fun AlbumArt(
         contentAlignment = Alignment.Center
     ) {
         if (!uri.isNullOrBlank()) {
-            val request = remember(uri, context) {
+            val request = remember(uri, targetPx, context) {
                 ImageRequest.Builder(context)
                     .data(uri)
-                    .crossfade(150)
+                    .size(targetPx)
+                    .crossfade(120)
                     .build()
             }
             AsyncImage(
@@ -143,7 +206,7 @@ fun AlbumArt(
                 Icon(
                     imageVector = Icons.Default.MusicNote,
                     contentDescription = null,
-                    tint = AccentPrimary.copy(alpha = 0.8f),
+                    tint = AccentPrimary.copy(alpha = 0.85f),
                     modifier = Modifier.size(size * 0.45f)
                 )
             }
@@ -169,7 +232,7 @@ fun AnimatedPlayingBars(
     )
     val bar2 by transition.animateFloat(
         initialValue = 0.85f,
-        targetValue = 0.2f,
+        targetValue = 0.22f,
         animationSpec = infiniteRepeatable(
             animation = tween(320, easing = FastOutSlowInEasing),
             repeatMode = AnimRepeatMode.Reverse
@@ -186,17 +249,32 @@ fun AnimatedPlayingBars(
         label = "bar3"
     )
 
-    val heights = if (isAnimating) listOf(bar1, bar2, bar3) else listOf(0.4f, 0.7f, 0.5f)
     Row(
         modifier = modifier.height(16.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.Bottom
     ) {
-        heights.forEach { fraction ->
+        for (i in 0..2) {
             Box(
                 modifier = Modifier
                     .width(3.dp)
-                    .fillMaxHeight(fraction)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        scaleY = if (!isAnimating) {
+                            when (i) {
+                                0 -> 0.4f
+                                1 -> 0.7f
+                                else -> 0.5f
+                            }
+                        } else {
+                            when (i) {
+                                0 -> bar1
+                                1 -> bar2
+                                else -> bar3
+                            }
+                        }
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                    }
                     .clip(RoundedCornerShape(2.dp))
                     .background(barColor)
             )
@@ -221,27 +299,24 @@ fun SongItemRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(SongRowShape)
             .then(
                 if (isPlaying) {
-                    Modifier
-                        .background(PlayingRowBackground)
-                        .border(1.dp, PlayingRowBorder, SongRowShape)
+                    Modifier.liquidGlass(shape = SongRowShape, isActive = true)
                 } else {
-                    Modifier
+                    Modifier.clip(SongRowShape)
                 }
             )
-            .clickable(onClick = onSongClick)
+            .liquidBounceClickable(pressedScale = 0.98f, onClick = onSongClick)
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box {
-            AlbumArt(uri = song.artworkUri, size = 48.dp)
+            AlbumArt(uri = song.artworkUri, size = 48.dp, shape = RoundedCornerShape(10.dp))
             if (isPlaying) {
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(SongRowShape)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(Color.Black.copy(alpha = 0.52f)),
                     contentAlignment = Alignment.Center
                 ) {
@@ -317,10 +392,13 @@ fun SongItemRow(
                 Icon(
                     imageVector = if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                     contentDescription = "Favorite",
-                    tint = if (song.isFavorite) AccentPrimary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    tint = if (song.isFavorite) AccentPrimary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                     modifier = Modifier
                         .size(20.dp)
-                        .scale(heartScale)
+                        .graphicsLayer {
+                            scaleX = heartScale
+                            scaleY = heartScale
+                        }
                 )
             }
         }
@@ -357,8 +435,14 @@ fun GlowingPlayButton(
     containerColor: Color? = null,
     iconColor: Color = Color.Black
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPlaying) 1.03f else 1f,
+        targetValue = when {
+            isPressed -> 0.91f
+            isPlaying -> 1.03f
+            else -> 1f
+        },
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "play_btn_scale"
     )
@@ -370,16 +454,24 @@ fun GlowingPlayButton(
     Box(
         modifier = modifier
             .size(size)
-            .scale(scale)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .shadow(
-                elevation = if (isPlaying) 14.dp else 8.dp,
+                elevation = if (isPlaying) 16.dp else 10.dp,
                 shape = CircleShape,
                 spotColor = containerColor ?: AccentPrimary,
                 ambientColor = containerColor ?: AccentPrimary
             )
             .clip(CircleShape)
             .then(bgModifier)
-            .clickable(onClick = onClick),
+            .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         if (isBuffering) {
@@ -392,8 +484,8 @@ fun GlowingPlayButton(
         AnimatedContent(
             targetState = isPlaying,
             transitionSpec = {
-                (scaleIn(tween(150)) + fadeIn(tween(150))) togetherWith
-                    (scaleOut(tween(120)) + fadeOut(tween(120)))
+                (scaleIn(tween(140)) + fadeIn(tween(140))) togetherWith
+                    (scaleOut(tween(110)) + fadeOut(tween(110)))
             },
             label = "play_pause_icon"
         ) { playing ->
@@ -421,34 +513,43 @@ fun MiniPlayer(
 ) {
     if (song == null) return
 
-    var dragOffsetX by remember(song.id) { mutableFloatStateOf(0f) }
+    var rawDragX by remember(song.id) { mutableFloatStateOf(0f) }
+    val smoothDragX by animateFloatAsState(
+        targetValue = rawDragX,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessHigh
+        ),
+        label = "mini_drag_x"
+    )
 
-    Surface(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-            .offset { IntOffset(dragOffsetX.roundToInt(), 0) }
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .graphicsLayer { translationX = smoothDragX }
+            .shadow(
+                elevation = 14.dp,
+                shape = MiniPlayerShape,
+                spotColor = Color.Black.copy(alpha = 0.65f)
+            )
+            .liquidGlass(shape = MiniPlayerShape, isChrome = true)
             .pointerInput(song.id, onPreviousClick) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
                         when {
-                            dragOffsetX < -90f -> onNextClick()
-                            dragOffsetX > 90f -> onPreviousClick?.invoke()
+                            rawDragX < -90f -> onNextClick()
+                            rawDragX > 90f -> onPreviousClick?.invoke()
                         }
-                        dragOffsetX = 0f
+                        rawDragX = 0f
                     },
-                    onDragCancel = { dragOffsetX = 0f },
+                    onDragCancel = { rawDragX = 0f },
                     onHorizontalDrag = { _, dragAmount ->
-                        dragOffsetX = (dragOffsetX + dragAmount).coerceIn(-160f, 160f)
+                        rawDragX = (rawDragX + dragAmount).coerceIn(-160f, 160f)
                     }
                 )
             }
-            .clip(MiniPlayerShape)
-            .clickable(onClick = onClick),
-        shape = MiniPlayerShape,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        tonalElevation = 6.dp,
-        shadowElevation = 8.dp
+            .clickable(onClick = onClick)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -458,13 +559,13 @@ fun MiniPlayer(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box {
-                    AlbumArt(uri = song.artworkUri, size = 40.dp, shape = MiniArtShape)
+                    AlbumArt(uri = song.artworkUri, size = 42.dp, shape = MiniArtShape)
                     if (isPlaying) {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(42.dp)
                                 .clip(MiniArtShape)
-                                .background(Color.Black.copy(alpha = 0.35f)),
+                                .background(Color.Black.copy(alpha = 0.38f)),
                             contentAlignment = Alignment.Center
                         ) {
                             AnimatedPlayingBars(barColor = AccentPrimary, isAnimating = true)
@@ -498,7 +599,7 @@ fun MiniPlayer(
                 Box(contentAlignment = Alignment.Center) {
                     if (isBuffering) {
                         CircularProgressIndicator(
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = AccentPrimary,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(32.dp)
                         )
@@ -523,8 +624,7 @@ fun MiniPlayer(
                 }
             }
 
-            // Spotify-style thin progress indicator pinned at bottom edge of mini-player
-            Box(modifier = Modifier.padding(horizontal = 8.dp)) {
+            Box(modifier = Modifier.padding(horizontal = 10.dp)) {
                 progressContent()
             }
         }
@@ -542,7 +642,7 @@ fun MiniPlayerProgressBar(
 
     val progressFraction by animateFloatAsState(
         targetValue = targetFraction,
-        animationSpec = tween(durationMillis = 250),
+        animationSpec = tween(durationMillis = 220),
         label = "mini_progress"
     )
 
@@ -551,13 +651,18 @@ fun MiniPlayerProgressBar(
             .fillMaxWidth()
             .height(2.5.dp)
             .clip(RoundedCornerShape(2.dp))
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f))
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth(progressFraction)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.onSurface)
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = progressFraction
+                    transformOrigin = TransformOrigin(0f, 0.5f)
+                }
+                .background(
+                    Brush.horizontalGradient(listOf(AccentPrimary, AccentCyan))
+                )
         )
     }
 }

@@ -2,7 +2,13 @@ package com.tharun.mymusic.feature.search
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -28,14 +34,11 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,18 +49,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tharun.mymusic.core.model.UiState
 import com.tharun.mymusic.core.theme.AccentPrimary
-import com.tharun.mymusic.core.ui.CompliantYouTubeDialog
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropDark
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropLight
+import com.tharun.mymusic.core.theme.LocalIsDarkTheme
 import com.tharun.mymusic.core.ui.EmptyStateView
 import com.tharun.mymusic.core.ui.ErrorStateView
 import com.tharun.mymusic.core.ui.SongItemRow
+import com.tharun.mymusic.core.ui.liquidBounceClickable
+import com.tharun.mymusic.core.ui.liquidGlass
 import com.tharun.mymusic.domain.model.AudioSourceProvider
-import com.tharun.mymusic.domain.model.Song
 
 @Composable
 fun SearchScreen(
@@ -70,10 +77,13 @@ fun SearchScreen(
     val resultState by viewModel.searchResultState.collectAsState()
     val recentSearches by viewModel.recentSearches.collectAsState()
 
+    val isDark = LocalIsDarkTheme.current
+    val backdrop = if (isDark) LiquidAmbientBackdropDark else LiquidAmbientBackdropLight
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(backdrop)
             .padding(horizontal = 16.dp)
     ) {
         Spacer(modifier = Modifier.height(16.dp))
@@ -85,14 +95,14 @@ fun SearchScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Spotify-style high-contrast Search Input Field
+        // Frosted Liquid Glass Search Input Field
         OutlinedTextField(
             value = query,
             onValueChange = { viewModel.onQueryChange(it) },
             placeholder = {
                 Text(
                     text = "What do you want to listen to?",
-                    color = Color(0xFF535353),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Medium
                 )
             },
@@ -100,37 +110,43 @@ fun SearchScreen(
                 Icon(
                     imageVector = Icons.Default.Search,
                     contentDescription = "Search",
-                    tint = Color(0xFF121212)
+                    tint = MaterialTheme.colorScheme.onBackground
                 )
             },
             trailingIcon = {
-                if (query.isNotEmpty()) {
+                AnimatedVisibility(
+                    visible = query.isNotEmpty(),
+                    enter = scaleIn() + fadeIn(),
+                    exit = scaleOut() + fadeOut()
+                ) {
                     IconButton(onClick = { viewModel.onQueryChange("") }) {
                         Icon(
                             imageVector = Icons.Default.Clear,
                             contentDescription = "Clear",
-                            tint = Color(0xFF121212)
+                            tint = MaterialTheme.colorScheme.onBackground
                         )
                     }
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color.White,
-                unfocusedContainerColor = Color.White,
-                focusedTextColor = Color(0xFF121212),
-                unfocusedTextColor = Color(0xFF121212),
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                focusedTextColor = MaterialTheme.colorScheme.onBackground,
+                unfocusedTextColor = MaterialTheme.colorScheme.onBackground,
                 cursorColor = AccentPrimary,
-                focusedBorderColor = AccentPrimary,
+                focusedBorderColor = Color.Transparent,
                 unfocusedBorderColor = Color.Transparent
             ),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .liquidGlass(shape = RoundedCornerShape(16.dp), isChrome = true)
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Filter Chips
+        // Liquid Glass Filter Pills
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -144,21 +160,30 @@ fun SearchScreen(
                     SearchFilter.PLAYABLE_ONLY -> "Playable Tracks"
                     SearchFilter.YOUTUBE_DISCOVERY -> "YouTube Discovery"
                 }
-                FilterChip(
-                    selected = isSelected,
-                    onClick = { viewModel.onFilterChange(f) },
-                    label = {
-                        Text(
-                            text = label,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                Box(
+                    modifier = Modifier
+                        .then(
+                            if (isSelected) {
+                                Modifier
+                                    .clip(CircleShape)
+                                    .background(AccentPrimary)
+                            } else {
+                                Modifier.liquidGlass(shape = CircleShape)
+                            }
                         )
-                    },
-                    shape = CircleShape,
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = AccentPrimary,
-                        selectedLabelColor = Color.Black
+                        .liquidBounceClickable(pressedScale = 0.94f) {
+                            viewModel.onFilterChange(f)
+                        }
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            color = if (isSelected) Color.Black else MaterialTheme.colorScheme.onBackground,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        ),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
-                )
+                }
             }
         }
 
@@ -264,9 +289,23 @@ fun SearchScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(92.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(cardColor)
-                                        .clickable { viewModel.onSearchSubmit(title) }
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(
+                                            Brush.linearGradient(
+                                                colors = listOf(
+                                                    cardColor.copy(alpha = 0.88f),
+                                                    cardColor.copy(alpha = 0.62f)
+                                                )
+                                            )
+                                        )
+                                        .border(
+                                            1.dp,
+                                            Color.White.copy(alpha = 0.25f),
+                                            RoundedCornerShape(14.dp)
+                                        )
+                                        .liquidBounceClickable(pressedScale = 0.95f) {
+                                            viewModel.onSearchSubmit(title)
+                                        }
                                         .padding(14.dp)
                                 ) {
                                     Text(

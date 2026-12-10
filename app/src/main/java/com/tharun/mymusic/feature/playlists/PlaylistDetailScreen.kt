@@ -57,9 +57,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tharun.mymusic.core.theme.AccentCyan
 import com.tharun.mymusic.core.theme.AccentPrimary
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropDark
+import com.tharun.mymusic.core.theme.LiquidAmbientBackdropLight
+import com.tharun.mymusic.core.theme.LocalIsDarkTheme
 import com.tharun.mymusic.core.ui.AlbumArt
 import com.tharun.mymusic.core.ui.EmptyStateView
 import com.tharun.mymusic.core.ui.SongItemRow
+import com.tharun.mymusic.core.ui.liquidBounceClickable
+import com.tharun.mymusic.core.ui.liquidGlass
 
 @Composable
 fun PlaylistDetailScreen(
@@ -134,10 +139,13 @@ fun PlaylistDetailScreen(
         )
     }
 
+    val isDark = LocalIsDarkTheme.current
+    val backdrop = if (isDark) LiquidAmbientBackdropDark else LiquidAmbientBackdropLight
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(backdrop)
     ) {
         if (state.isLoading) {
             CircularProgressIndicator(
@@ -205,31 +213,24 @@ fun PlaylistDetailScreen(
                     }
                 }
 
-                // Playlist Hero Section (Spotify-style gradient header + left metadata + green circle Play)
+                // Playlist Hero Section (Liquid Glass header + left metadata + green circle Play)
                 item {
-                    val bgColor = MaterialTheme.colorScheme.background
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        AccentPrimary.copy(alpha = 0.22f),
-                                        bgColor
-                                    )
-                                )
-                            )
                             .padding(horizontal = 20.dp, vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Box(
                             modifier = Modifier
-                                .shadow(16.dp, RoundedCornerShape(10.dp), spotColor = Color.Black)
+                                .shadow(20.dp, RoundedCornerShape(16.dp), spotColor = AccentPrimary.copy(alpha = 0.25f))
+                                .liquidGlass(shape = RoundedCornerShape(16.dp))
+                                .padding(6.dp)
                         ) {
                             AlbumArt(
                                 uri = playlist.artworkUri,
-                                size = 196.dp,
-                                shape = RoundedCornerShape(10.dp)
+                                size = 188.dp,
+                                shape = RoundedCornerShape(12.dp)
                             )
                         }
 
@@ -273,35 +274,42 @@ fun PlaylistDetailScreen(
                             horizontalArrangement = Arrangement.End,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IconButton(
-                                onClick = { viewModel.shuffleAll() },
-                                modifier = Modifier.size(48.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .liquidGlass(shape = CircleShape)
+                                    .liquidBounceClickable(pressedScale = 0.92f) {
+                                        viewModel.shuffleAll()
+                                    },
+                                contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Shuffle,
                                     contentDescription = "Shuffle",
                                     tint = AccentPrimary,
-                                    modifier = Modifier.size(26.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
 
                             Spacer(modifier = Modifier.width(12.dp))
 
-                            Surface(
-                                shape = CircleShape,
-                                color = AccentPrimary,
-                                shadowElevation = 6.dp,
-                                onClick = { viewModel.playAll() },
-                                modifier = Modifier.size(54.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(54.dp)
+                                    .shadow(10.dp, CircleShape, spotColor = AccentPrimary)
+                                    .clip(CircleShape)
+                                    .background(AccentPrimary)
+                                    .liquidBounceClickable(pressedScale = 0.92f) {
+                                        viewModel.playAll()
+                                    },
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.PlayArrow,
-                                        contentDescription = "Play All",
-                                        tint = Color.Black,
-                                        modifier = Modifier.size(30.dp)
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = "Play All",
+                                    tint = Color.Black,
+                                    modifier = Modifier.size(30.dp)
+                                )
                             }
                         }
                     }
